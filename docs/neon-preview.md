@@ -2,7 +2,12 @@
 
 A produção continua usando Blob enquanto `FINANCE_STORAGE` não for `neon`.
 Somente a persistência de `finance/owner.json` muda para `public.finance_state`.
-A autenticação permanece no Blob privado existente. O espaço continua pessoal,
+A autenticação permanece no Blob privado. No Preview da branch `codex/neon-backend`,
+o documento de autenticação é separado em `auth/preview/neon-backend-owner.json`.
+A senha inicial desse espaço deve ser criada no domínio de branch informado pela
+Vercel (`VERCEL_BRANCH_URL`). Ele não lê nem substitui `auth/owner.json` de produção.
+Na produção e nas demais branches, o comportamento de autenticação não muda.
+O espaço continua pessoal,
 com o identificador fixo `owner`; esta mudança não implementa múltiplos usuários.
 
 Configuração exclusiva de Preview na Vercel:

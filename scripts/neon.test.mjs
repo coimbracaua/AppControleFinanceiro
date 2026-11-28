@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createNeonQuery,withNeonFinance,FinanceConflict,NeonStorageError,createStorageStatus} from '../lib/neon-storage.js';
 import {createApp} from '../lib/vercel-core.js';
+import {previewAuthConfiguration,withPreviewAuth} from '../lib/preview-auth.js';
 
 const DATA={accounts:[{id:'a',name:'Conta sintética',initial:10000}],goals:[],transactions:[]};
 function fixture(){
@@ -75,4 +76,24 @@ test('connectivity check is disabled outside preview and handles faults',async()
  assert.equal((await request(createStorageStatus(query,false),'unused')).statusCode,404);assert.equal(calls,0);
  const fault=await request(createStorageStatus(query,true),'unused');assert.equal(fault.statusCode,503);assert.equal(JSON.stringify(fault.json).includes('secret'),false);
  assert.equal((await request(createStorageStatus(query,true),'unused','POST')).statusCode,405);
+});
+
+test('synthetic Preview auth never reads or overwrites the production owner',async()=>{
+ const docs=new Map([['auth/owner.json',{value:{productionMarker:true},etag:'production-1'}]]);
+ const base={read:async p=>docs.get(p)||null,write:async(p,value,etag)=>{assert.equal(etag,null);assert.equal(docs.has(p),false);docs.set(p,{value,etag:'test-1'})},conflict:()=>false};
+ const config=previewAuthConfiguration({VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'codex/neon-backend',FINANCE_STORAGE:'neon',VERCEL_BRANCH_URL:'test-neon.vercel.app'});
+ assert.equal(config.isolated,true);assert.equal(config.setupHost,'test-neon.vercel.app');
+ const store=withPreviewAuth(base,true);assert.equal(await store.read('auth/owner.json'),null);
+ await store.write('auth/owner.json',{syntheticMarker:true},null);
+ assert.equal((await store.read('auth/owner.json')).value.syntheticMarker,true);
+ assert.deepEqual(docs.get('auth/owner.json'),{value:{productionMarker:true},etag:'production-1'});
+ assert.equal(withPreviewAuth(base,false),base);
+});
+test('preview setup host cannot be used by production or another branch',()=>{
+ const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'codex/neon-backend',FINANCE_STORAGE:'neon',VERCEL_BRANCH_URL:'test-neon.vercel.app'};
+ for(const override of [{VERCEL_ENV:'production'},{VERCEL_GIT_COMMIT_REF:'other'},{FINANCE_STORAGE:'blob'}]){
+  assert.deepEqual(previewAuthConfiguration({...env,...override}),{isolated:false,setupHost:'appfinanceiro-coimbracaua.vercel.app'});
+ }
+ assert.throws(()=>previewAuthConfiguration({...env,VERCEL_BRANCH_URL:'invalid.example'}));
+ assert.throws(()=>previewAuthConfiguration({...env,VERCEL_BRANCH_URL:undefined}));
 });
