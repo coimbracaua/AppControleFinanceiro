@@ -12,6 +12,7 @@
     "node": "24.x"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.0.0",
     "@vercel/blob": "2.9.0",
     "read-excel-file": "9.3.15"
   },
