@@ -1,0 +1,85 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {once} from 'node:events';
+import {openChrome} from './test-chrome.mjs';
+
+test('Chrome: cadastro, acesso recusado e recuperação de falha no login da Vercel',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ // Gera a mesma página usada pela Vercel, inclusive em um checkout sem public/.
+ await import('./build-vercel.mjs');
+ const config=JSON.parse(await readFile('vercel.json','utf8'));
+ const csp=config.headers.flatMap(rule=>rule.headers).find(h=>h.key.toLowerCase()==='content-security-policy');
+ const server=createServer(async(req,res)=>{
+  const path=req.url==='/'?'/index.html':req.url;
+  if(!/^\/(index\.html|install-[\w-]+\.js)$/.test(path))return res.writeHead(404).end();
+  try{
+   const body=await readFile('public'+path);
+   res.writeHead(200,{'Content-Security-Policy':csp.value,'Content-Type':path.endsWith('.js')?'text/javascript':'text/html; charset=utf-8'}).end(body);
+  }catch{res.writeHead(404).end()}
+ });
+ server.listen(0,'127.0.0.1');
+ await once(server,'listening');
+ t.after(()=>server.close());
+ const origin='http://127.0.0.1:'+server.address().port;
+ const page=await browser.newPage({viewport:{width:360,height:800},colorScheme:'dark',serviceWorkers:'block'});
+ page.setDefaultTimeout(6000);
+ let configured=false,authorized=false,failure='',attempts=0;
+ const password='x'.repeat(12);
+ await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ await page.route(origin+'/api/auth',route=>{
+  if(route.request().method()==='GET')return route.fulfill({json:{configured}});
+  attempts++;
+  const body=route.request().postDataJSON();
+  if(body.mode!==(configured?'login':'setup')||body.password!==password)
+   return route.fulfill({status:401,json:{error:'Senha incorreta.'}});
+  configured=authorized=true;
+  return route.fulfill({json:{ok:true}});
+ });
+ await page.route(origin+'/api/state',route=>{
+  if(failure==='network')return route.abort();
+  if(failure==='server')return route.fulfill({status:503,json:{error:'Indisponível'}});
+  if(!authorized)return route.fulfill({status:401,json:{}});
+  return route.fulfill({json:{revision:1,data:{schemaVersion:2,transactions:[],accounts:[],goals:[]}}});
+ });
+ await page.goto(origin);
+ await page.fill('#password',password);
+ assert.match(await page.innerText('#passwordStrength'),/Comprimento suficiente/);
+ for(const id of ['password','confirmPassword']){
+  const button=page.locator('[aria-controls="'+id+'"]');
+  await button.click();
+  assert.equal(await button.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getAttribute('#'+id,'type'),'text');
+  await button.click();
+  assert.equal(await page.getAttribute('#'+id,'type'),'password');
+ }
+ await page.fill('#confirmPassword',password+'y');
+ await page.click('#loginButton');
+ assert.equal(await page.innerText('#loginError'),'As senhas não coincidem.');
+ assert.equal(attempts,0);
+ await page.fill('#confirmPassword',password);
+ await page.click('#loginButton');
+ await page.waitForSelector('#mainContent',{state:'visible'});
+ assert.equal(await page.locator('#loginForm').count(),0);
+ assert.equal(await page.locator('body.locked').count(),0);
+ authorized=false;
+ await page.reload();
+ await page.fill('#password',password+'y');
+ await page.click('#loginButton');
+ await page.waitForSelector('#loginError:not(:empty)');
+ assert.equal(await page.innerText('#loginError'),'Senha incorreta.');
+ assert.equal(await page.locator('body.locked').count(),1);
+ assert.equal(await page.isVisible('#mainContent'),false);
+ for(failure of ['server','network']){
+  await page.reload();
+  await page.waitForSelector('#retryLogin');
+  assert.equal(await page.innerText('#retryLogin'),'Tentar novamente');
+  assert.equal(await page.innerText('#accessContent [role=alert]'),failure==='network'
+   ?'Sem conexão. Seus lançamentos precisam de internet para salvar.':'Não foi possível conectar ao Bolso.');
+  failure='';
+  await page.click('#retryLogin');
+  await page.waitForSelector('#loginForm');
+ }
+});

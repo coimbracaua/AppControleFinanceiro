@@ -1,24 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
-import {chromium} from 'playwright';
+import {openChrome} from './test-chrome.mjs';
 import {withSpreadsheet} from './build-spreadsheet.mjs';
 
-const chrome=[
- process.env.CHROME_PATH,
- ...[process.env.ProgramFiles,process.env['ProgramFiles(x86)'],process.env.LOCALAPPDATA]
-  .filter(Boolean).map(dir=>dir+'/Google/Chrome/Application/chrome.exe'),
- '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
- '/usr/bin/google-chrome','/usr/bin/chromium',chromium.executablePath()
-].find(file=>file&&existsSync(file));
-
 test('Chrome: formulário, confirmação e conexão em 360px',async t=>{
- if(!chrome)return t.skip('Chrome ou Chromium não encontrado. Defina CHROME_PATH.');
- let browser;
- try{browser=await chromium.launch({executablePath:chrome})}
- catch(e){return t.skip('Ambiente não permitiu iniciar o Chrome: '+e.message.split('\n')[0])}
- t.after(()=>browser.close());
+ const browser=await openChrome(t);
+ if(!browser)return;
  const html=await withSpreadsheet(await readFile(new URL('../app.html',import.meta.url),'utf8'));
  const page=await browser.newPage({viewport:{width:360,height:800},colorScheme:'dark'});
  page.setDefaultTimeout(5000);
