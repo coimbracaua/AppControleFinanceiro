@@ -1,11 +1,11 @@
 import {withSpreadsheet} from './build-spreadsheet.mjs';
-import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
+import {build} from 'esbuild';
+import {mkdir,readFile,copyFile} from 'node:fs/promises';
 await mkdir('dist/server',{recursive:true});
 await mkdir('dist/.openai',{recursive:true});
 await mkdir('dist/drizzle',{recursive:true});
 const html=await withSpreadsheet(await readFile('app.html','utf8'));
-const server=await readFile('worker/index.js','utf8');
-await writeFile('dist/server/index.js','const HTML='+JSON.stringify(html)+';\n'+server);
+await build({entryPoints:['worker/index.js'],bundle:true,platform:'neutral',format:'esm',target:'es2022',outfile:'dist/server/index.js',define:{HTML:JSON.stringify(html)}});
 await copyFile('.openai/hosting.json','dist/.openai/hosting.json');
 await copyFile('drizzle/0000_finances.sql','dist/drizzle/0000_finances.sql');
 console.log('Build concluído.');

@@ -43,6 +43,24 @@ test('mapeamento flexível aceita valor com sinal e relata erros com a linha',()
  assert.throws(()=>prepareImport({rows:[],mapping:{date:0,description:0,amount:1},state:empty()}),/coluna diferente/);
 });
 
+test('importação classifica futuros e mantém previstos ao reimportar depois do vencimento',()=>{
+ const rows=[['10/12/2026','Receita futura','Receita','100','Conta','Outros']];
+ const first=make(rows,{asOf:'2026-12-05'});
+ assert.equal(first.data.schemaVersion,2);assert.equal(first.transactions[0].status,'planned');assert.equal(first.transactions[0].realizedDate,null);
+ const second=make(rows,{state:first.data,asOf:'2026-12-20'});
+ assert.equal(second.duplicates,1);assert.equal(second.transactions.length,0);assert.equal(second.data.transactions[0].status,'planned');
+});
+
+test('planilha aceita situação e data realizada explícitas sem resolver conflitos silenciosamente',()=>{
+ const mapping=suggestMapping([...headers,'Status','Data realizada']);
+ const rows=[['10/12/2026','Pagamento antecipado','Receita','100','Conta','Outros','Realizado','04/12/2026']];
+ const first=prepareImport({rows,mapping,state:empty(),asOf:'2026-12-05'});
+ assert.equal(first.financialError,'');assert.equal(first.transactions[0].realizedDate,'2026-12-04');
+ const second=structuredClone(rows);second[0][6]='Previsto';second[0][7]='';
+ assert.throws(()=>prepareImport({rows:second,mapping,state:first.data,asOf:'2026-12-05'}),/situação diferente/);
+ rows[0][6]='constructor';assert.throws(()=>prepareImport({rows,mapping,state:empty(),asOf:'2026-12-05'}),/Situação inválida/);
+});
+
 // Bundled parser source contains replacement tokens such as $&. They must remain
 // literal JavaScript when embedded in the HTML served by both build targets.
 test('bundle da planilha é JavaScript válido no HTML final',async()=>{

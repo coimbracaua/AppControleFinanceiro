@@ -1,5 +1,6 @@
 node_modules/
 outputs/
+.playwright-mcp/
 .sites-runtime/
 .local/
 .env

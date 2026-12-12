@@ -1,3 +1,4 @@
+import {MAX_PAYLOAD} from '../lib/finance-domain.js';
 import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdir,readFile} from 'node:fs/promises';
@@ -14,7 +15,7 @@ createServer(async(req,res)=>{
  try{
   if(req.headers.host!==`${host}:${port}`){res.writeHead(403).end('Use o endereço local informado no terminal.');return}
   const chunks=[];let size=0;
-  for await(const chunk of req){size+=chunk.length;if(size>4000000){res.writeHead(413).end('Payload muito grande.');return}chunks.push(chunk)}
+  for await(const chunk of req){size+=chunk.length;if(size>MAX_PAYLOAD){res.writeHead(413,{'Content-Type':'application/json'}).end(JSON.stringify({error:'Arquivo muito grande.'}));return}chunks.push(chunk)}
   const headers=new Headers();for(const [key,value]of Object.entries(req.headers))if(typeof value==='string')headers.set(key,value);
   // Identidade simulada exclusivamente neste servidor local, vinculado ao loopback.
   headers.set('oai-authenticated-user-id','local-development');

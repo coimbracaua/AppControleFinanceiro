@@ -128,6 +128,50 @@ Cadastro financeiro manual. Não inclui conexão automática com bancos, Open Fi
 
 Nenhuma credencial, dado financeiro real ou banco de desenvolvimento deve ser enviado ao repositório.
 
+## Persistência e homologação
+
+A evolução local da persistência está documentada em
+[fase 1B — persistência, isolamento e recuperação](docs/fase-1b-persistencia.md).
+O runtime Vercel exige `VERCEL_ENV` e, fora de produção, um `FINANCE_ENV_ID`
+explícito. Produção continua em Blob por padrão. Neon é opt-in e não está
+homologado em infraestrutura real nesta etapa. `npm run test:storage` executa
+somente testes sintéticos locais; o ensaio externo é separado e exige um banco
+exclusivamente de testes. Consulte o procedimento antes de mudar o backend.
+
+## Realizados e previstos
+
+A separação entre realizados e previstos, a conversão dos registros antigos e
+as evidências locais estão em [fase 1C](docs/fase-1c-realizado-previsto.md).
+Essa evolução permanece local; não foi publicada nem aplicada a dados reais.
+
+## Calendário e projeções
+
+O calendário mensal/semanal/diário e as projeções de 30/60/90/365 dias estão
+documentados na [fase 2A](docs/fase-2a-calendario.md). Implementação local validada;
+auditoria independente final pendente. As receitas e despesas recorrentes estão
+implementadas localmente na [fase 2B](docs/fase-2b-recorrencias.md), com edição,
+cancelamento, preservação de realizados e revisão independente aprovada.
+
+## Transferências entre contas
+
+Transferências entre contas estão disponíveis na implementação local:
+[fase 3A](docs/fase-3a-transferencias.md). Movimentam origem e destino sem alterar
+receitas/despesas, respeitam reservas e distinguem realizado de previsto.
+
+## Cartões e faturas
+
+Cadastro de cartões, compras à vista no crédito e pagamento integral de faturas
+estão implementados localmente na [fase 3B1](docs/fase-3b1-cartoes.md).
+Testes e navegação local concluídos; auditoria independente final aprovada no fechamento da fase 3.
+
+Os [parcelamentos — fase 3B2](docs/fase-3b2-parcelamentos.md) também estão
+implementados localmente: centavos exatos, prévia das faturas e liberação
+proporcional do limite após pagamento, com testes e revisão independente.
+
+Antecipações e estornos integrais de parcelas ainda não pagas estão descritos na
+[fase 3B3](docs/fase-3b3-ajustes.md), com histórico de ajustes e preservação dos
+pagamentos já realizados. Implementação local, sem operação bancária automática.
+
 ## APK Android
 
 O projeto Android está em `android/`. Ele utiliza TWA para abrir o app com ícone e identidade Android próprios. O workflow Android APK compila e testa a instalação em emulador. A versão de release é assinada fora do repositório; veja [android/README.md](android/README.md).
@@ -135,3 +179,34 @@ O projeto Android está em `android/`. Ele utiliza TWA para abrir o app com íco
 ### Instalar por APK
 
 [Baixar Bolso 1.0.0 para Android](https://appfinanceiro-rust-six.vercel.app/downloads/bolso-1.0.0.apk). Requer Android 8 ou superior e Chrome ou outro navegador compatível. Abra o arquivo baixado e autorize a instalação dessa origem se o Android solicitar. O mesmo botão aparece no diálogo de instalação do app web. Use sua senha existente.
+
+- [Fase 3B4 — estornos de parcelas pagas](docs/fase-3b4-estornos-pagos.md)
+
+## Assinaturas
+
+Serviços mensais e anuais estão implementados localmente na [fase 3C](docs/fase-3c-assinaturas.md), acessíveis pelo Calendário. Incluem agenda finita de cobranças previstas, pagamento manual, pausa/retomada/cancelamento, histórico e custo mensal equivalente/anual estimado. Pausar no aplicativo não cancela o serviço no fornecedor.
+
+## Dívidas e quitação
+
+A [fase 3D — dívidas](docs/fase-3d-dividas.md) acrescenta cadastro de compromissos ainda a pagar, parcelas mensais, pagamentos, progresso e simulação de antecipação sem alterar registros. Implementação local, acessível pelo Calendário; sem cálculo automático de taxas ou integração bancária.
+
+## Fechamento da fase 3
+
+Transferências, cartões, assinaturas e dívidas concluídos e revisados localmente.
+Consulte o [relatório de fechamento da fase 3](docs/fase-3-fechamento.md) para escopo,
+evidências e limitações. Inclui indicador estimado de melhor dia de compra.
+Nenhuma dessas alterações foi publicada em produção.
+
+## Fase 4 — orçamento, reservas e compras planejadas
+
+Orçamentos mensais por caixa, evolução/projeção das reservas, cobertura de emergência e lista de desejos com simulação sem gravação estão implementados localmente. Veja [fase 4](docs/fase-4-planejamento.md) para fórmulas, evidências e limites. Acesso por Calendário e Reservas.
+
+## Análises, fechamento e conciliação
+
+A [fase 5](docs/fase-5-analises-importacoes.md) implementa localmente indicadores por caixa, relatórios, fotografias de fechamento, regras de categoria, revisão de duplicidades e importação/conciliação OFX bancário BRL. Todas as alterações de importação e categorização exigem revisão e confirmação. Não há integração bancária automática.
+
+## Interface e experiência mobile
+
+A [fase6 — UX/UI](docs/fase-6-ux-mobile.md) implementa navegação aprovada, temas,
+personalização de indicadores, acessibilidade e refinamentos locais.
+Consulte o relatório para evidências e limites da homologação.
