@@ -7,9 +7,11 @@ import {withVercelLogin} from './vercel-login.mjs';
 
 const template=await readFile(new URL('../app.html',import.meta.url),'utf8');
 test('build recusa marcadores de login ausentes ou duplicados',()=>{
- for(const marker of ['/* vercel-login */','/* end-vercel-login */']){
-  assert.throws(()=>withVercelLogin(template.replace(marker,'')),/Login Vercel/);
-  assert.throws(()=>withVercelLogin(template+marker),/Login Vercel/);
+ for(const marker of ['/* vercel-login */','/* end-vercel-login */','/* vercel-ready */','/* vercel-load-error */']){
+  assert.equal(template.split(marker).length-1,1,'app.html deve conter exatamente uma ocorrência de '+marker);
+  const message='Login Vercel: marcador ausente ou duplicado: '+marker;
+  assert.throws(()=>withVercelLogin(template.replace(marker,'')),{message});
+  assert.throws(()=>withVercelLogin(template+marker),{message});
  }
 });
 test('estado 401 exibe login ou cadastro na Vercel mesmo se a abertura de load mudar',async()=>{
