@@ -14,15 +14,16 @@ test('build recusa marcadores de login ausentes ou duplicados',()=>{
 });
 test('estado 401 exibe login ou cadastro na Vercel mesmo se a abertura de load mudar',async()=>{
  const html=withVercelLogin(template.replace('async function load(){','async function load(){\n'));
+ assert.match(html,/<body class="locked"><main id="access">/);
  assert.doesNotMatch(html,/signin-with-chatgpt|signout-with-chatgpt/);
  const script=html.slice(html.indexOf('async function showLogin()'),html.indexOf('let sheetTables='));
  for(const configured of [true,false]){
   const nodes={};
   const $=id=>nodes[id]??={classList:{remove(){},add(){}},innerHTML:''};
-  const fetch=async url=>url==='/api/state'?{status:401,json:async()=>({})}:{json:async()=>({configured})};
+  const fetch=async url=>url==='/api/state'?{status:401,json:async()=>({})}:{ok:true,json:async()=>({configured})};
   await runInNewContext(script+'\nload()',{$,fetch});
-  assert.match($('#status').innerHTML,/id="loginForm"/);
-  assert.equal($('#status').innerHTML.includes('id="confirmPassword"'),!configured);
+  assert.match($('#accessContent').innerHTML,/id="loginForm"/);
+  assert.equal($('#accessContent').innerHTML.includes('id="confirmPassword"'),!configured);
   assert.equal(typeof $('#loginForm').onsubmit,'function');
  }
 });
