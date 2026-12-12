@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test scripts/ui-phase6.test.mjs scripts/finance-insights.test.mjs scripts/ofx.test.mjs scripts/finance-phase4.test.mjs scripts/finance-debts.test.mjs scripts/finance-subscriptions.test.mjs scripts/check.test.mjs scripts/vercel.test.mjs scripts/pwa.test.mjs scripts/spreadsheet.test.mjs scripts/ui-security.test.mjs scripts/finance-domain.test.mjs scripts/finance-cards.test.mjs scripts/card-installments.test.mjs scripts/card-adjustments.test.mjs scripts/card-paid-refunds.test.mjs scripts/cards-view.test.mjs scripts/account-transfer.test.mjs scripts/finance-planning.test.mjs scripts/finance-recurrence.test.mjs scripts/planning-view.test.mjs scripts/neon.test.mjs scripts/storage-runtime.test.mjs scripts/finance-transfer.test.mjs",
+    "test": "node --test scripts/ui-a11y.test.mjs scripts/ui-phase6.test.mjs scripts/finance-insights.test.mjs scripts/ofx.test.mjs scripts/finance-phase4.test.mjs scripts/finance-debts.test.mjs scripts/finance-subscriptions.test.mjs scripts/check.test.mjs scripts/vercel.test.mjs scripts/pwa.test.mjs scripts/spreadsheet.test.mjs scripts/ui-security.test.mjs scripts/finance-domain.test.mjs scripts/finance-cards.test.mjs scripts/card-installments.test.mjs scripts/card-adjustments.test.mjs scripts/card-paid-refunds.test.mjs scripts/cards-view.test.mjs scripts/account-transfer.test.mjs scripts/finance-planning.test.mjs scripts/finance-recurrence.test.mjs scripts/planning-view.test.mjs scripts/neon.test.mjs scripts/storage-runtime.test.mjs scripts/finance-transfer.test.mjs",
     "test:storage": "node --test scripts/vercel.test.mjs scripts/neon.test.mjs scripts/storage-runtime.test.mjs scripts/finance-transfer.test.mjs",
     "test:neon:integration": "node scripts/neon-integration.mjs",
     "dev": "npm run build && node scripts/dev.mjs",
@@ -14,6 +14,7 @@
     "node": "24.x"
   },
   "dependencies": {
+    "@floating-ui/dom": "^1.8.0",
     "@neondatabase/serverless": "^1.0.0",
     "@vercel/blob": "2.9.0",
     "read-excel-file": "9.3.15"
