@@ -23,7 +23,7 @@ test('estado 401 exibe login ou cadastro na Vercel mesmo se a abertura de load m
   const nodes={};
   const $=id=>nodes[id]??={classList:{remove(){},add(){}},innerHTML:''};
   const fetch=async url=>url==='/api/state'?{status:401,json:async()=>({})}:{ok:true,json:async()=>({configured})};
-  await runInNewContext(script+'\nload()',{$,fetch});
+  await runInNewContext(script+'\nload()',{$,requestApp:fetch});
   assert.match($('#accessContent').innerHTML,/id="loginForm"/);
   assert.equal($('#accessContent').innerHTML.includes('id="confirmPassword"'),!configured);
   assert.equal(typeof $('#loginForm').onsubmit,'function');

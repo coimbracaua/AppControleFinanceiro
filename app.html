@@ -177,15 +177,15 @@ function syncConnection(){
 globalThis.addEventListener?.('offline',syncConnection);
 globalThis.addEventListener?.('online',syncConnection);
 syncConnection();
-async function saveState(options){
+async function requestApp(url,options){
  if(offline())throw Error(offlineMessage);
- try{return await fetch('/api/state',options)}
+ try{return await fetch(url,options)}
  catch(error){
   if(offline()||error instanceof TypeError)throw Error(offlineMessage);
   throw error;
  }
 }
-async function persist(next){next=FinanceDomain.normalizeState(next);FinanceDomain.validate(next);if(!ready)throw Error('Aguarde o carregamento dos dados.');if(busy)throw Error('Aguarde o salvamento em andamento.');busy=true;$('#view').setAttribute?.('aria-busy','true');try{const r=await saveState({method:'PUT',headers:{'Content-Type':'application/json'},body:FinanceDomain.statePayload(next,revision)}),v=await r.json();if(!r.ok)throw Error(v.error||'Não foi possível salvar.');state=next;migrationPending=false;revision=v.revision;render();toast('Salvo. Mais um passo para se organizar.')}finally{busy=false;$('#view').setAttribute?.('aria-busy','false')}}
+async function persist(next){next=FinanceDomain.normalizeState(next);FinanceDomain.validate(next);if(!ready)throw Error('Aguarde o carregamento dos dados.');if(busy)throw Error('Aguarde o salvamento em andamento.');busy=true;$('#view').setAttribute?.('aria-busy','true');try{const r=await requestApp('/api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body:FinanceDomain.statePayload(next,revision)}),v=await r.json();if(!r.ok)throw Error(v.error||'Não foi possível salvar.');state=next;migrationPending=false;revision=v.revision;render();toast('Salvo. Mais um passo para se organizar.')}finally{busy=false;$('#view').setAttribute?.('aria-busy','false')}}
 function field(label,name,type='text',value='',extra=''){return '<label class="field '+(type==='text'?'wide':'')+'">'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+' required></label>'}
 function select(label,name,options,value){return '<label class="field wide">'+label+'<select name="'+name+'">'+options.map(([v,l])=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>'}
 function cents(v){const n=Number(v);if(!Number.isFinite(n)||n<0||!Number.isSafeInteger(Math.round(n*100))||Math.round(n*100)>1e12||Math.abs(n*100-Math.round(n*100))>.00001)throw Error('Use um valor com até duas casas decimais.');return Math.round(n*100)}
@@ -243,7 +243,7 @@ document.addEventListener('input',e=>{if(e.target.closest('#form')){updatePurcha
 /* vercel-login */
 async function showLogin(){$('#status').innerHTML='Seu espaço está pronto. <a href="/signin-with-chatgpt?return_to=/" target="_top">Entre com sua conta para começar ↗</a>';}
 /* end-vercel-login */
-async function load(){ $('#view').setAttribute?.('aria-busy','true');try{const r=await fetch('/api/state'),v=await r.json();if(r.status===401){$('#view').innerHTML='';await showLogin();return}if(!r.ok)throw Error(v.error||'Não foi possível carregar.');migrationPending=v.data.schemaVersion!==2&&v.data.transactions.length>0;state=FinanceDomain.normalizeState(v.data);revision=v.revision;ready=true;$('#status').classList.add('hidden');render();/* vercel-ready */}catch(e){/* vercel-load-error */$('#status').classList.add('error');$('#status').textContent='Não foi possível carregar seus dados. Recarregue a página para tentar novamente.';$('#view').innerHTML=''}finally{$('#view').setAttribute?.('aria-busy','false')}}
+async function load(){ $('#view').setAttribute?.('aria-busy','true');try{const r=await requestApp('/api/state'),v=await r.json();if(r.status===401){$('#view').innerHTML='';await showLogin();return}if(!r.ok)throw Error(v.error||'Não foi possível carregar.');migrationPending=v.data.schemaVersion!==2&&v.data.transactions.length>0;state=FinanceDomain.normalizeState(v.data);revision=v.revision;ready=true;$('#status').classList.add('hidden');render();/* vercel-ready */}catch(e){/* vercel-load-error */$('#status').classList.add('error');$('#status').textContent=e.message===offlineMessage?offlineMessage:'Não foi possível carregar seus dados. Recarregue a página para tentar novamente.';$('#view').innerHTML=''}finally{$('#view').setAttribute?.('aria-busy','false')}}
 let sheetTables=[],sheetResult=null,sheetBalances={},sheetRead=0;
 function openSpreadsheet(){
  if(!ready)return toast('Entre na sua conta e aguarde o carregamento.');

@@ -17,10 +17,10 @@ export function withVercelLogin(html){
  replaceOnce('</style>',accessStyle+'</style>');
  replaceOnce(block,showLogin.toString());
  replaceOnce('/* vercel-ready */', "document.body.classList.remove('locked');if($('#loginForm'))$('#title').focus();$('#access').remove();");
- replaceOnce('/* vercel-load-error */', "if($('#accessContent')){$('#accessContent').innerHTML='<p role=\"alert\">Não foi possível conectar ao Bolso.</p><button id=\"retryLogin\">Tentar novamente</button>';$('#retryLogin').onclick=load;return}");
+ replaceOnce('/* vercel-load-error */', "if($('#accessContent')){$('#accessContent').innerHTML='<p role=\"alert\"></p><button id=\"retryLogin\">Tentar novamente</button>';$('#accessContent p').textContent=e.message===offlineMessage?offlineMessage:'Não foi possível conectar ao Bolso.';$('#retryLogin').onclick=load;return}");
  if(!html.includes('await showLogin()'))throw Error('Login Vercel: chamada ausente');
  replaceOnce('href="/signout-with-chatgpt?return_to=/"','href="#" id="logout"');
- replaceOnce("const b=e.target.closest('button');",`if(e.target.closest('#logout')){e.preventDefault();fetch('/api/auth',{method:'DELETE'}).then(()=>location.reload());return}const b=e.target.closest('button');`);
+ replaceOnce("const b=e.target.closest('button');",`if(e.target.closest('#logout')){e.preventDefault();requestApp('/api/auth',{method:'DELETE'}).then(()=>location.reload()).catch(()=>toast(offlineMessage));return}const b=e.target.closest('button');`);
  return html;
 }
 
@@ -73,7 +73,7 @@ body.locked>:not(#access){display:none!important}
 `;
 
 async function showLogin(){
- const r=await fetch('/api/auth');
+ const r=await requestApp('/api/auth');
  const info=await r.json();
  if(!r.ok||typeof info.configured!=='boolean')throw Error('Acesso indisponível');
  const setup=!info.configured;
@@ -114,11 +114,11 @@ async function showLogin(){
   }
   button.disabled=true;
   try{
-   const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password,mode:setup?'setup':'login'})});
+   const response=await requestApp('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password,mode:setup?'setup':'login'})});
    const result=await response.json();
    if(!response.ok){error.textContent=result.error||'Não foi possível entrar.';return}
    await load();
-  }catch{error.textContent='Não foi possível conectar. Tente novamente.'}
+  }catch(err){error.textContent=err.message===offlineMessage?offlineMessage:'Não foi possível conectar. Tente novamente.'}
   finally{button.disabled=false}
  };
 }
