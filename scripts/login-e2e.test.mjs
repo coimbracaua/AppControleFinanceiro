@@ -45,8 +45,19 @@ test('Chrome: cadastro, acesso recusado e recuperação de falha no login da Ver
   return route.fulfill({json:{revision:1,data:{schemaVersion:2,transactions:[],accounts:[],goals:[]}}});
  });
  await page.goto(origin);
+ const hint=page.locator('#passwordStrength');
+ await hint.waitFor({state:'visible'});
+ assert.equal(await hint.getAttribute('aria-live'),'polite');
+ assert.match(await page.getAttribute('#password','aria-describedby'),/\bpasswordStrength\b/);
+ assert.match(await hint.innerText(),/0 de 12.*minúsculas.*maiúsculas.*números.*símbolos/);
+ await page.fill('#password','aA1');
+ assert.match(await hint.innerText(),/3 de 12.*símbolos/);
+ assert.doesNotMatch(await hint.innerText(),/minúsculas|maiúsculas|números/);
+ await page.fill('#password','aA1!');
+ assert.match(await hint.innerText(),/4 de 12.*Boa variedade/);
  await page.fill('#password',password);
- assert.match(await page.innerText('#passwordStrength'),/Comprimento suficiente/);
+ assert.match(await hint.innerText(),/Comprimento suficiente.*12 caracteres.*maiúsculas/);
+ assert.ok(await page.locator('#password').evaluate(input=>input.validity.valid));
  for(const id of ['password','confirmPassword']){
   const button=page.locator('[aria-controls="'+id+'"]');
   await button.click();
@@ -67,6 +78,8 @@ test('Chrome: cadastro, acesso recusado e recuperação de falha no login da Ver
  authorized=false;
  await page.reload();
  await page.fill('#password',password+'y');
+ assert.equal(await hint.count(),0);
+ assert.doesNotMatch(await page.getAttribute('#password','aria-describedby')||'',/passwordStrength/);
  await page.click('#loginButton');
  await page.waitForSelector('#loginError:not(:empty)');
  assert.equal(await page.innerText('#loginError'),'Senha incorreta.');
