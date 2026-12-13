@@ -238,7 +238,7 @@ async function saveAgenda(next,message,source=dialogOpeners.get($('#modal'))){
  const groups=[...document.querySelectorAll('[data-agenda] details[data-history]')].map(el=>({
   id:el.closest('[data-agenda]').dataset.agenda,group:el.dataset.history,open:el.open
  }));
- const top=source?.getBoundingClientRect().top;
+ const top=source?.getBoundingClientRect().top??0;
  await persist(next,message);
  if(page!==currentPage||!item)return;
  const items=[...document.querySelectorAll('[data-agenda]')];
