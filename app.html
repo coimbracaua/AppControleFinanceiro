@@ -43,7 +43,9 @@ select.ui-native{position:absolute!important;opacity:0;pointer-events:none;width
 .ui-list [role=option]{cursor:pointer;display:flex;gap:9px;align-items:center;min-height:44px;padding:9px 12px;border-radius:9px;overflow-wrap:anywhere}
 .ui-list [aria-selected=true]{background:var(--mint);color:var(--green);font-weight:650}
 .ui-list [role=option]:hover{background:var(--mint)}
-.ui-list .pointed{outline:2px solid var(--focus);outline-offset:-3px}
+.ui-list [aria-selected=true] svg:last-child{margin-left:auto}
+.ui-list [role=option].pointed:not([aria-selected=true]){background:var(--muted);color:var(--surface)}
+.ui-list [aria-selected=true].pointed{box-shadow:inset 4px 0 var(--green)}
 @media(max-width:480px){:root body .theme-control button.ui-select[aria-haspopup=listbox]{padding-inline:7px;gap:4px}}
 label:has(>input[type=checkbox]){display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 input[type=checkbox]{appearance:none;display:grid;place-items:center;flex:none;width:22px;height:22px;border:2px solid var(--muted);background:var(--surface);border-radius:6px;padding:0;margin:0;cursor:pointer}

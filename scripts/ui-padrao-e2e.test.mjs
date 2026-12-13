@@ -98,22 +98,27 @@ test('Padrão visual no Chrome',async t=>{
    const status=$('#statusFilter + .ui-select');
    await status.focus();
    await key('Enter');
-   await $('.ui-list:focus').waitFor();
+   await $('.ui-list').waitFor();
    const selected=await contrast(page,'.ui-list [aria-selected=true]');
-   const focus=selected(2,1);
+   const focus=(await contrast(page,'#statusFilter + .ui-select'))(2,1);
    const text=selected(0,1);
    await key('ArrowDown');
+   assert.ok(await status.evaluate(el=>document.activeElement===el&&getComputedStyle(el).outlineStyle==='solid'&&
+    document.getElementById(el.getAttribute('aria-activedescendant'))===document.querySelector('.ui-list .pointed')));
+   assert.equal(await $('.ui-list .pointed').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+   assert.equal(await $('.ui-list [aria-selected=true] svg').count(),1);
+   assert.ok((await contrast(page,'.ui-list .pointed'))(0,1)>=4.5);
    await shot('seletor');
    await key('Enter');
    assert.equal(await $('#statusFilter').inputValue(),'realized');
    assert.match(await $('#results').innerText(),/Mercado/);
    assert.doesNotMatch(await $('#results').innerText(),/Previsto teste/);
    await status.press('ArrowDown');
-   await $('.ui-list:focus').waitFor();
+   await $('.ui-list').waitFor();
    await key('Escape');
    assert.ok(await status.evaluate(el=>el===document.activeElement));
    await status.press('Space');
-   await $('.ui-list:focus').waitFor();
+   await $('.ui-list').waitFor();
    for(const [letter,value] of [['End','Previstos'],['Home','Todas as situações'],['r','Realizados']]){
     await key(letter);
     assert.equal(await $('.ui-list .pointed').innerText(),value);
@@ -131,8 +136,8 @@ test('Padrão visual no Chrome',async t=>{
    await go('goals');
    await $('#view [data-action=goal]').click();
    await $('#fields [name=icon] + .ui-select').click();
-   await $('.ui-list:focus').waitFor();
-   assert.equal(await $('.ui-list [role=option] svg').count(),5);
+   await $('.ui-list').waitFor();
+   assert.equal(await $('.ui-list [role=option] svg:first-child').count(),5);
    await shot('simbolo');
    await key('Escape');
    await key('Escape');
@@ -143,7 +148,7 @@ test('Padrão visual no Chrome',async t=>{
    await $('#view [data-action=import-sheet]').click();
    await $('#sheetFile').setInputFiles({name:'teste.csv',mimeType:'text/csv',buffer:Buffer.from('Data;Descrição;Tipo;Valor\n01/01/2026;Teste;Despesa;10,00')});
    await $('#sheetDefaultAccount + .ui-select').click();
-   await $('.ui-list:focus').waitFor();
+   await $('.ui-list').waitFor();
    await key('ArrowDown');
    await key('Enter');
    assert.equal(await $('#sheetDefaultAccount').inputValue(),'Conta teste');
@@ -151,7 +156,7 @@ test('Padrão visual no Chrome',async t=>{
    await key('Escape');
    await go('planning');
    await $('#planningMode + .ui-select').click();
-   await $('.ui-list:focus').waitFor();
+   await $('.ui-list').waitFor();
    await key('End');
    await key('Enter');
    assert.equal(await $('#planningMode').inputValue(),'day');
