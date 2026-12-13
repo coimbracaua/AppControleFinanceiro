@@ -376,3 +376,88 @@ test('Cartões: ciclos, foco e destinos de estorno no Chrome',async t=>{
   await page.close();
  }
 });
+
+test('Agendas: foco por registro, históricos e confirmações',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ const S=await import('../lib/finance-subscriptions.js');
+ const D=await import('../lib/finance-debts.js');
+ const R=await import('../lib/finance-recurrence.js');
+ const options={asOf:'2026-12-13'};
+ const common={account:'a',category:'Outros',startDate:'2026-11-30',count:4};
+ let base={schemaVersion:2,accounts:[{id:'a',name:'Conta teste',initial:1000000}],goals:[],transactions:[]};
+ for(const id of ['s','s2'])base=S.createSubscription(base,{...common,id,name:'Serviço '+id,amount:1999,frequency:'monthly'},options);
+ base=D.saveDebt(base,{...common,id:'d',name:'Notebook',creditor:'Loja',originalAmount:120000,charges:10000},options);
+ base=R.createSeries(base,{...common,id:'r',description:'Aluguel',amount:120000,type:'expense',frequency:'monthly'},options);
+ for(const width of [360,1366])for(const colorScheme of ['light','dark']){
+  const page=await browser.newPage({viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
+  await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
+  page.setDefaultTimeout(4000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  let data=structuredClone(base);
+  await page.route('**/*',r=>{
+   const req=r.request();
+   if(req.url()==='http://localhost/')return r.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+   if(req.url()!=='http://localhost/api/state')return r.abort();
+   if(req.method()==='PUT')data=req.postDataJSON().data;
+   return r.fulfill({json:{revision:1,data}});
+  });
+  const $=sel=>page.locator(sel);
+  const go=async name=>{
+   if(width===360)await $('.bottom-nav [data-page=more]').click();
+   await $((width===360?'#view':'#desktopNav')+' [data-page='+name+']').click();
+  };
+  const check=async name=>{
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth&&[...document.querySelectorAll('.agenda-item .table-wrap')].every(el=>el.scrollWidth<=el.clientWidth)));
+   if(process.env.BOLSO_UI_SHOTS)await page.screenshot({path:process.env.BOLSO_UI_SHOTS+'/'+width+'-'+colorScheme+'-'+name+'.png'});
+  };
+  const submit=async(id,message,button='#save')=>{
+   await $(button).click();
+   await page.waitForFunction(id=>document.activeElement.closest('[data-agenda]')?.dataset.agenda===id,id);
+   assert.match(await $('#toast').innerText(),message);
+   assert.ok(await page.evaluate(()=>{
+    const rect=document.activeElement.getBoundingClientRect();
+    return rect.top>=0&&rect.bottom<innerHeight-75;
+   }));
+  };
+  await page.goto('http://localhost/');
+  await go('subscriptions');
+  assert.equal(await $('.agenda-metrics').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),width===360?1:2);
+  const second=$('[data-agenda=s2]');
+  for(const [status,msg] of [['paused',/pausada/],['active',/retomada/],['cancelled',/cancelada/]]){
+   await second.locator('[data-subscription-status='+status+']').click();
+   assert.match(await $('#fields').innerText(),/Serviço s2.*19,99/);
+   if(status==='paused')await check('pausa');
+   await submit('s2',msg);
+  }
+  await $('[data-agenda=s] [data-pay-subscription]').first().click();
+  await submit('s',/Pagamento da assinatura/);
+  assert.equal(await $('[data-agenda=s] [data-history=paid]').evaluate(e=>e.open),false);
+  await check('assinaturas');
+  await go('debts');
+  await $('[data-simulate-debt]').click();
+  assert.equal(await $('#form>.actions button:visible').count(),1);
+  await check('simulacao');
+  await $('#save').click();
+  await $('[data-delete-debt]').click();
+  assert.match(await $('#confirmMessage').innerText(),/Notebook.*1\.300,00/);
+  await $('#confirmYes').click();
+  await page.waitForFunction(()=>document.activeElement.matches('[data-action=debt]'));
+  data=structuredClone(base);
+  await page.reload();
+  await go('debts');
+  assert.equal(await $('[data-history=priority] tbody tr').count(),2);
+  await $('[data-pay-debt]').first().click();
+  assert.ok(await $('#cancel').isVisible());
+  await submit('d',/Pagamento da parcela/);
+  await check('dividas');
+  await go('planning');
+  await $('[data-cancel-series]').click();
+  assert.match(await $('#confirmMessage').innerText(),/Aluguel.*1\.200,00/);
+  await submit('r',/previstas canceladas/,'#confirmYes');
+  await check('recorrencias');
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+});
