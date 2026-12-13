@@ -308,3 +308,71 @@ test('Padrão visual no Chrome',async t=>{
   });
  }
 });
+
+test('Cartões: ciclos, foco e destinos de estorno no Chrome',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ const cards=await import('../lib/finance-cards.js');
+ const options={asOf:'2026-12-13'};
+ let base=cards.saveCard({schemaVersion:2,accounts:[{id:'a',name:'Teste',initial:500000}],goals:[],transactions:[]},
+  {id:'c',name:'Cartão teste',account:'a',limit:800000,closingDay:5,dueDay:15},options);
+ for(const [id,date,installments] of [['p','2026-11-01',1],['q','2026-12-01',1],['r','2026-12-09',3]]){
+  base=cards.savePurchase(base,{id,cardId:'c',description:'Compra '+id,category:'Outros',amount:12000,date,installments},options);
+  if(id==='p')base=cards.payInvoice(base,base.transactions[0].id,'2026-11-06',options);
+ }
+ for(const width of [360,1366]){
+  const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
+  await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
+  page.setDefaultTimeout(4000);
+  let data;
+  await page.route('**/*',r=>{
+   const req=r.request();
+   if(req.url()==='http://localhost/')return r.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+   if(req.url()!=='http://localhost/api/state')return r.abort();
+   if(req.method()==='PUT')data=req.postDataJSON().data;
+   return r.fulfill({json:{revision:1,data}});
+  });
+  const $=s=>page.locator(s);
+  async function reset(){
+   data=structuredClone(base);
+   await page.goto('http://localhost/');
+   await $((width===360?'.bottom-nav':'#desktopNav')+' [data-page=cards]').click();
+   await $('.card-detail').waitFor();
+  }
+  await reset();
+  assert.deepEqual(await $('.invoice-status').allTextContents(),['Fechada','Aberta','Aberta','Aberta','Paga']);
+  assert.equal(await $('[data-invoice-id][open]').count(),2);
+  assert.equal(await $('[data-invoice-id]>summary>strong:last-child').count(),5);
+  assert.equal(await $('.card-metrics').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width===360?1:4);
+  await $('[data-delete-purchase=r]').first().click();
+  assert.match(await $('#confirmMessage').innerText(),/Compra r.*120,00.*3 parcelas/);
+  await $('#confirmYes').click();
+  await $('[data-purchase-id=r]').first().waitFor({state:'detached'});
+  await page.waitForFunction(()=>document.activeElement.matches('[data-edit-card], [data-invoice-id]>summary'));
+  for(const cash of [true,false]){
+   await reset();
+   await $('.invoice-status.paid').click();
+   await $('[data-paid-refund]').click();
+   const account=$('#fields [name=account]');
+   assert.ok(await account.isDisabled());
+   assert.ok(await $('#fields [name=account] + .ui-select').isHidden());
+   if(cash){
+    await $('#fields [name=mode] + .ui-select').click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    assert.ok(await account.isEnabled());
+   }
+   await $('#save').click();
+   await page.waitForFunction(()=>document.activeElement.querySelector('.invoice-status.paid'));
+   assert.equal(data.cardPaidRefunds[0].mode,cash?'cash':'credit');
+   assert.match(await $('#toast').innerText(),cash?/em conta/:/no cartão/);
+  }
+  await reset();
+  await $('[data-invoice-id] summary').nth(2).click();
+  await $('[data-adjust-part="2"][data-adjust-kind=refund]').click();
+  await $('#save').click();
+  await page.waitForFunction(()=>document.activeElement.matches('summary')&&document.activeElement.textContent.includes('15/02/2027'));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+  await page.close();
+ }
+});
