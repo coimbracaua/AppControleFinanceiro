@@ -524,3 +524,72 @@ test('Menu: tooltip respeita foco visível e sai após clique do mouse',async t=
   }finally{await context.close()}
  }
 });
+
+test('Planejamento: contraste, limites, simulação em um clique e foco após exclusão',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ const {saveBudget,saveWish}=await import('../lib/finance-phase4.js');
+ const options={asOf:'2026-12-13'};
+ const goal={name:'Viagem',reason:'Descanso',target:200000,icon:'✈',emergency:false,essentialMonthly:0};
+ let base={schemaVersion:2,accounts:[{id:'a',name:'Teste',initial:900000}],
+  goals:[{...goal,id:'g'},{...goal,id:'g2',name:'Outro plano'}],
+  transactions:[{id:'e',type:'expense',amount:125000,date:'2026-12-01',realizedDate:'2026-12-01',status:'realized',category:'Compras',account:'a',description:'Teste',goal:null}]};
+ for(const [id,category,amount] of [['b',null,140000],['c','Compras',100000],['d','Outros',50000]]){
+  base=saveBudget(base,{id,month:'2026-12',category,amount},options);
+ }
+ base=saveWish(base,{id:'w',name:'Passagens',category:'Compras',amount:180000,priority:'high',deadline:'2027-02-28',goal:'g'},options);
+ for(const width of [360,1280])for(const colorScheme of ['light','dark']){
+  const page=await browser.newPage({viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
+  await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
+  page.setDefaultTimeout(10000);
+  let data=structuredClone(base),writes=0;
+  await page.route('**/*',r=>{
+   const req=r.request();
+   if(req.url()==='http://localhost/')return r.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+   if(req.url()!=='http://localhost/api/state')return r.abort();
+   if(req.method()==='PUT'){data=req.postDataJSON().data;writes++}
+   return r.fulfill({json:{revision:writes+1,data}});
+  });
+  const $=selector=>page.locator(selector);
+  const go=async name=>{
+   if(width===360)await $('.bottom-nav [data-page=more]').click();
+   await $((width===360?'#view':'#desktopNav')+' [data-page='+name+']').click();
+  };
+  const remove=async(trigger,question,target,message)=>{
+   await $(trigger).click();
+   assert.match(await $('#confirmMessage').innerText(),question);
+   assert.ok(await $('#confirmNo').evaluate(el=>document.activeElement===el));
+   await $('#confirmYes').click();
+   await $(target+':focus').waitFor();
+   assert.match(await $('#toast').innerText(),message);
+  };
+  await page.goto('http://localhost/');
+  await $('#view[aria-busy=false]').waitFor({state:'attached'});
+  await go('goals');
+  const ratio=(await contrast(page,'.goal-icon'))(0,1);
+  console.log('Contraste do ícone',width,colorScheme,ratio);
+  assert.ok(ratio>=3);
+  assert.equal(await $('.goal-icon svg').count(),2);
+  await remove('[data-delete-goal=g2]',/Outro plano/,'[data-edit-goal=g]',/Reserva excluída/);
+  await go('budgets');
+  for(const level of ['ok','warning','exceeded']){
+   assert.ok((await contrast(page,'.budget-alert.'+level))(0,1)>=4.5);
+  }
+  assert.equal(await $('.exceeded progress').getAttribute('value'),'100');
+  assert.match(await $('#view').innerText(),/125,0%/);
+  await remove('[data-delete-budget=b]',/geral.*dezembro de 2026.*1\.400,00/,'[data-edit-budget=c]',/Orçamento excluído/);
+  await go('wishes');
+  await $('[data-simulate-wish=w]').click();
+  await $('#fields [name=count]').fill('3');
+  await $('#wishSimulation summary').click();
+  await $('#wishParts li').first().waitFor();
+  assert.equal(await $('#wishParts li').count(),3);
+  assert.match(await $('#wishParts li').last().innerText(),/13\/02\/2027.*600,00/);
+  assert.ok(await $('#fields').evaluate(el=>el.scrollWidth===el.clientWidth));
+  await page.keyboard.press('Escape');
+  assert.equal(writes,2);
+  await remove('[data-delete-wish=w]',/Passagens.*1\.800,00/,'#view [data-action=wish]',/Compra planejada excluída/);
+  assert.deepEqual(data.transactions,base.transactions);
+  await page.close();
+ }
+});
