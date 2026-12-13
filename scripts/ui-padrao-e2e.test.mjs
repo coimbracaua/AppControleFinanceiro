@@ -67,12 +67,40 @@ test('Padrão visual no Chrome',async t=>{
    await page.goto('http://localhost/');
    await $('#view .cards').first().waitFor();
    await shot('mes');
+   assert.match(await $('#month').inputValue(),/^\d{4}-\d{2}$/);
+   assert.ok(await $('#month').evaluate(el=>{
+    const original=el.showPicker;
+    el.showPicker=function(){original.call(this);this.dataset.opened='yes'};
+    return el.type==='month'&&getComputedStyle(el).backgroundImage.includes('image/svg+xml');
+   }));
+   await $('#month').click();
+   assert.equal(await $('#month').getAttribute('data-opened'),'yes');
+   await key('Escape');
    if(mobile){
     await $('.bottom-nav [data-page=more]').click();
     await shot('mais');
     await $('.bottom-nav [data-page=overview]').click();
    }else{
-    await $('#sidebarToggle').click();
+    const toggle=$('#sidebarToggle');
+    assert.equal(await toggle.innerText(),'');
+    assert.equal(await toggle.getAttribute('aria-label'),'Recolher menu');
+    await toggle.hover();
+    await $('.ui-tooltip.visible').waitFor();
+    assert.equal(await $('.ui-tooltip').innerText(),'Recolher menu');
+    await page.mouse.move(0,0);
+    await key('Escape');
+    await $('#themeControl + button').focus();
+    await key('Tab');
+    assert.ok(await toggle.evaluate(el=>document.activeElement===el));
+    await $('.ui-tooltip.visible').waitFor();
+    const rotation=()=>$('#sidebarToggle svg').evaluate(el=>getComputedStyle(el).transform);
+    const before=await rotation();
+    const bounds=await toggle.boundingBox();
+    assert.ok(bounds.width>=44&&bounds.height>=44);
+    await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-label'),'Expandir menu');
+    assert.notEqual(await rotation(),before);
+    assert.deepEqual(await toggle.boundingBox(),bounds);
     await page.reload();
     await $('#desktopNav.collapsed [data-page=overview]').waitFor();
     await $('#desktopNav [data-page=accounts]').hover();
@@ -143,7 +171,40 @@ test('Padrão visual no Chrome',async t=>{
    await key('Escape');
    await $('#view [data-info=info-goals]').click();
    assert.ok(await $('#info-goals').evaluate(el=>el.open));
+   const summary=$('#info-goals summary');
+   assert.ok(await summary.evaluate(el=>el===document.activeElement));
+   const duration=()=>summary.evaluate(el=>parseFloat(getComputedStyle(el.querySelector('svg')).transitionDuration));
+   const contentDuration=()=>summary.evaluate(el=>{
+    if(!CSS.supports('selector(details::details-content)')||!CSS.supports('interpolate-size:allow-keywords'))return null;
+    return parseFloat(getComputedStyle(el.parentElement,'::details-content').transitionDuration);
+   });
+   assert.equal(await duration(),0);
+   if(await contentDuration()!==null)assert.equal(await contentDuration(),0);
+   await key('Enter');
+   assert.equal(await $('#info-goals').evaluate(el=>el.open),false);
+   await key('Space');
+   assert.ok(await $('#info-goals').evaluate(el=>el.open));
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   assert.ok(await duration()>0);
+   if(await contentDuration()!==null)assert.ok(await contentDuration()>0);
+   await page.emulateMedia({reducedMotion:'reduce'});
    await $('#info-rules summary').click();
+   if(!mobile){
+    await page.setViewportSize({width,height:500});
+    await page.evaluate(()=>window.scrollTo(0,600));
+    const frame=await page.evaluate(()=>[scrollY,document.querySelector('header').getBoundingClientRect().top,
+     document.querySelector('header').getBoundingClientRect().bottom,document.querySelector('#desktopNav').getBoundingClientRect().top]);
+    assert.equal(frame[0],600);
+    assert.equal(frame[1],0);
+    assert.equal(frame[2],frame[3]);
+    await $('#info-rules summary').focus();
+    await key('Tab');
+    assert.ok(await page.evaluate(()=>document.activeElement.getBoundingClientRect().top>=document.querySelector('header').getBoundingClientRect().bottom));
+    await $('.skip-link').focus();
+    await key('Enter');
+    assert.ok(await $('#mainContent').evaluate(el=>el===document.activeElement&&el.getBoundingClientRect().top>=document.querySelector('header').getBoundingClientRect().bottom));
+    await page.setViewportSize({width,height:900});
+   }
    await shot('ajustes');
    await $('#view [data-action=import-sheet]').click();
    await $('#sheetFile').setInputFiles({name:'teste.csv',mimeType:'text/csv',buffer:Buffer.from('Data;Descrição;Tipo;Valor\n01/01/2026;Teste;Despesa;10,00')});
@@ -167,6 +228,13 @@ test('Padrão visual no Chrome',async t=>{
     await go('accounts');
     assert.equal(await $('#view [data-action=account]:visible').count(),1);
     assert.equal(await $('#view .empty [data-action=account]').count(),Number(empty));
+    await go('reconciliation');
+    assert.equal(await $('.reconciliation-section .badge').count(),3);
+    if(empty){
+     assert.equal(await $('.section-empty').count(),3);
+     assert.deepEqual(await $('.reconciliation-section .badge').allInnerTexts(),['0','0','0']);
+    }else assert.equal(await $('#manual-check tbody tr').count(),1);
+    await shot(empty?'conciliacao-vazia':'conciliacao');
    }
    assert.deepEqual(errors,[]);
   });
