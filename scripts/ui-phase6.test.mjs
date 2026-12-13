@@ -1,3 +1,4 @@
+import * as InsightsView from '../lib/insights-view.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -11,7 +12,7 @@ function fixture({stored=null,dark=false,denied=false}={}){
  const node=key=>{if(!nodes.has(key)){const listeners=new Map();nodes.set(key,{value:'2026-12',innerHTML:'',textContent:'',disabled:false,open:false,classList:{add(){},remove(){},toggle(){}},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]},focus(){this.focused=true},reset(){},showModal(){this.open=true},close(){this.open=false;listeners.get('close')?.()},addEventListener(k,fn){listeners.set(k,fn)},listeners})}return nodes.get(key)};
  const storage={getItem(){if(denied)throw Error('denied');return stored},setItem(k,v){if(denied)throw Error('denied');writes.push([k,v])}};
  const media={matches:dark,addEventListener(){}};
- const context={FinanceDomain,Phase4View,structuredClone,console,setTimeout(){},localStorage:storage,matchMedia:()=>media,document:{documentElement:{setAttribute:(k,v)=>attributes.set(k,v)},querySelector:node,querySelectorAll:()=>[],addEventListener:(k,v)=>events.set(k,v)}};
+ const context={InsightsView,FinanceDomain,Phase4View,structuredClone,console,setTimeout(){},localStorage:storage,matchMedia:()=>media,document:{documentElement:{setAttribute:(k,v)=>attributes.set(k,v)},querySelector:node,querySelectorAll:()=>[],addEventListener:(k,v)=>events.set(k,v)}};
  runInNewContext(script.replace('render();load();','')+`globalThis.ui={safePreferences,storePreferences,confirmAction,chart,render,preferencesForm,setState(v){state=v;ready=true},setReady(v){ready=v},renderPage(v){page=v;render()}};`,context);context.ui.setState(state());
  return {ui:context.ui,node,events,writes,attributes};
 }

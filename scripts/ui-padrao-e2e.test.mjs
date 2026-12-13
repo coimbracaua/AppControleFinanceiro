@@ -93,12 +93,20 @@ test('Padrão visual no Chrome',async t=>{
     await key('Tab');
     assert.ok(await toggle.evaluate(el=>document.activeElement===el));
     await $('.ui-tooltip.visible').waitFor();
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const checkSlide=async()=>assert.ok(await $('#desktopNav').evaluate(async nav=>{
+     const slide=nav.getAnimations().find(a=>a.transitionProperty==='width');
+     if(!slide)return false;
+     await slide.finished;
+     return true;
+    }));
     const rotation=()=>$('#sidebarToggle svg').evaluate(el=>getComputedStyle(el).transform);
     const before=await rotation();
     const bounds=await toggle.boundingBox();
     assert.ok(bounds.width>=44&&bounds.height>=44);
     await toggle.click();
     assert.equal(await toggle.getAttribute('aria-label'),'Expandir menu');
+    await checkSlide();
     assert.notEqual(await rotation(),before);
     await page.mouse.move(500,300);
     await $('.ui-tooltip.visible').waitFor({state:'hidden',timeout:1500});
@@ -115,6 +123,8 @@ test('Padrão visual no Chrome',async t=>{
     await shot('recolhido');
     await key('Escape');
     await $('#sidebarToggle').click();
+    await checkSlide();
+    await page.emulateMedia({reducedMotion:'reduce'});
     assert.equal(await $('#sidebarToggle').getAttribute('aria-expanded'),'true');
    }
    await $('#view [data-action=preferences]').click();
@@ -234,12 +244,18 @@ test('Padrão visual no Chrome',async t=>{
     await go('accounts');
     assert.equal(await $('#view [data-action=account]:visible').count(),1);
     assert.equal(await $('#view .empty [data-action=account]').count(),Number(empty));
+    if(empty)await shot('contas-vazio');
+    if(empty)for(const name of ['cards','budgets','subscriptions','debts','wishes']){
+     await go(name);
+     assert.ok(await $('#view .section-empty svg').count(),name);
+     await shot(name+'-vazio');
+    }
     await go('insights');
-    if(empty)assert.deepEqual(await $('#view .section-empty span').allInnerTexts(),['Nenhuma despesa por categoria neste período.','Nenhuma meta cadastrada.']);
+    if(empty)assert.deepEqual(await $('#view .section-empty span').allInnerTexts(),['Nenhuma despesa por categoria neste período.','Nenhuma meta cadastrada.','Nenhum fechamento registrado.']);
     await go('reconciliation');
     assert.equal(await $('.reconciliation-section .badge').count(),3);
     if(empty){
-     assert.equal(await $('.section-empty').count(),3);
+     assert.equal(await $('.section-empty').count(),4);
      assert.deepEqual(await $('.reconciliation-section .badge').allInnerTexts(),['0','0','0']);
     }else assert.equal(await $('#manual-check tbody tr').count(),1);
     await shot(empty?'conciliacao-vazia':'conciliacao');

@@ -1,3 +1,4 @@
+import * as InsightsView from '../lib/insights-view.js';
 import * as Phase4View from '../lib/phase4-view.js';
 import * as FinanceDomain from '../lib/finance-domain.js';
 import {test} from 'node:test';
@@ -14,7 +15,7 @@ function fixture(data,{missing=[]}={}){
   if(!nodes.has(selector))nodes.set(selector,{value:'2026-12',innerHTML:'',reset(){},showModal(){},classList:{add(){},toggle(){},remove(){}},addEventListener(){}});
   return nodes.get(selector);
  };
- const context={setTimeout(){},FinanceDomain,Phase4View,structuredClone,document:{querySelector:node,querySelectorAll:()=>[],addEventListener(name,fn){events.set(name,fn)}},console};
+ const context={InsightsView,setTimeout(){},FinanceDomain,Phase4View,structuredClone,document:{querySelector:node,querySelectorAll:()=>[],addEventListener(name,fn){events.set(name,fn)}},console};
  runInNewContext(script.replace('render();load();','')+`
  globalThis.ui={cents,totals,table,updateTx,setState(value){state=value;ready=true},renderPage(value){page=value;render()}};`,context);
  context.ui.setState(data);
