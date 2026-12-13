@@ -79,26 +79,20 @@ test('Chrome: cadastro, acesso recusado e recuperação de falha no login da Ver
   await t.test('360px sem corte no tema e no Calendário — '+colorScheme,async()=>{
    await page.emulateMedia({colorScheme});
    await page.reload();
-   await page.waitForSelector('#themeControl');
+   await page.waitForSelector('#themeControl + .ui-select');
    const metrics=await page.evaluate(async()=>{
     await document.fonts.ready;
     const root=document.documentElement;
     const select=document.querySelector('#themeControl');
-    // O Chrome pode truncar a opção sem aumentar o scrollWidth do select.
-    // Uma cópia sem restrições mede o espaço nativo, incluindo seta e bordas.
-    const probe=select.cloneNode(true);
-    probe.removeAttribute('id');
-    probe.style.cssText='position:fixed;visibility:hidden;width:max-content;max-width:none';
-    select.after(probe);
-    const naturalWidth=probe.getBoundingClientRect().width;
-    probe.remove();
+    const control=select.nextElementSibling;
+    const naturalWidth=control.scrollWidth;
     const calendar=document.querySelector('.bottom-nav [data-page="planning"]');
     const button=calendar.getBoundingClientRect();
     const label=calendar.lastElementChild.getBoundingClientRect();
     return {
      theme:root.dataset.theme,scroll:root.scrollWidth,width:root.clientWidth,
-     selected:select.selectedOptions[0].text,font:parseFloat(getComputedStyle(select).fontSize),
-     naturalWidth,actualWidth:select.getBoundingClientRect().width,
+     selected:select.selectedOptions[0].text,font:parseFloat(getComputedStyle(control).fontSize),
+     naturalWidth,actualWidth:control.clientWidth,
      height:button.height,margin:Math.min(label.left-button.left,button.right-label.right)
     };
    });

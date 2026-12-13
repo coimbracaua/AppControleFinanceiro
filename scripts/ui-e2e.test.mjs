@@ -27,7 +27,7 @@ test('Chrome: formulário, confirmação e conexão em 360px',async t=>{
  assert.ok(sizes.every(([w,h,font])=>w>=44&&h>=44&&font>=12));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.locator('.bottom-nav .quick-add').click();
- assert.ok(await focused('#fields [name=type]'));
+ assert.ok(await focused('#fields [name=type] + .ui-select'));
  await page.keyboard.press('Escape');
  await page.waitForSelector('#modal',{state:'hidden'});
  assert.ok(await focused('.bottom-nav .quick-add'));
