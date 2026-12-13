@@ -36,6 +36,7 @@ test('Chrome: formulário, confirmação e conexão em 360px',async t=>{
  await page.locator('[data-delete-tx="t"]').click();
  assert.match(await page.locator('#confirmMessage').innerText(),/Mercado.*120,50/);
  assert.ok(await focused('#confirmNo'));
+ assert.equal(await page.locator('#confirmYes').innerText(),'Excluir');
  await page.keyboard.press('Escape');
  await page.locator('[data-edit-tx="t"]').click();
  await page.context().setOffline(true);

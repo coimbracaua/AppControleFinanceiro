@@ -148,6 +148,28 @@ test('Padrão visual no Chrome',async t=>{
     }
    };
    await checkRecords();
+   await $(mobile?'.bottom-nav .quick-add':'#newTx').click();
+   assert.equal(await $('#save').innerText(),'Registrar lançamento');
+   for(let i=0;i<16;i++){
+    await key('Tab');
+    if(await $('#save').evaluate(el=>document.activeElement===el))break;
+    assert.ok(await page.evaluate(()=>{
+     const el=document.activeElement;
+     if(!el.closest('#fields'))return true;
+     const rect=el.getBoundingClientRect(),box=document.querySelector('#fields').getBoundingClientRect();
+     return rect.top>=box.top-1&&rect.bottom<=box.bottom+1;
+    }),'O controle focado precisa caber na área visível dos campos');
+   }
+   await $('#save').click();
+   assert.ok(await $('#fields .field-error').isVisible());
+   assert.ok(await $('#formError').evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    return rect.height>0&&rect.bottom<=document.querySelector('#save').getBoundingClientRect().top&&rect.top>=document.querySelector('#fields').getBoundingClientRect().bottom;
+   }));
+   await $('#fields [name=description]').fill('Teste');
+   assert.equal(await $('.field-error').count(),0);
+   assert.equal(await $('#formError').innerText(),'');
+   await key('Escape');
    await go('transactions');
    await checkRecords();
    const status=$('#statusFilter + .ui-select');
@@ -190,6 +212,7 @@ test('Padrão visual no Chrome',async t=>{
    await key('Escape');
    await go('goals');
    await $('#view [data-action=goal]').click();
+   assert.equal(await $('#save').innerText(),'Criar reserva');
    await $('#fields [name=icon] + .ui-select').click();
    await $('.ui-list').waitFor();
    assert.equal(await $('.ui-list [role=option] svg:first-child').count(),5);
@@ -234,6 +257,8 @@ test('Padrão visual no Chrome',async t=>{
    }
    await shot('ajustes');
    await $('#view [data-action=import-sheet]').click();
+   assert.equal(await $('#spreadsheetDialog .ui-tooltip.visible').count(),0);
+   assert.ok(await $('#closeSheet').evaluate(el=>el===document.activeElement&&el.getBoundingClientRect().left>document.querySelector('#sheetTitle').getBoundingClientRect().right));
    await $('#sheetFile').setInputFiles({name:'teste.csv',mimeType:'text/csv',buffer:Buffer.from('Data;Descrição;Tipo;Valor\n01/01/2026;Teste;Despesa;10,00')});
    await $('#sheetDefaultAccount + .ui-select').click();
    await $('.ui-list').waitFor();
