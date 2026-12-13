@@ -100,7 +100,13 @@ test('Padrão visual no Chrome',async t=>{
     await toggle.click();
     assert.equal(await toggle.getAttribute('aria-label'),'Expandir menu');
     assert.notEqual(await rotation(),before);
-    assert.deepEqual(await toggle.boundingBox(),bounds);
+    await page.mouse.move(500,300);
+    await $('.ui-tooltip.visible').waitFor({state:'hidden',timeout:1500});
+    await $('#desktopNav').evaluate(nav=>Promise.all(nav.getAnimations().map(a=>a.finished)));
+    assert.ok(await $('#desktopNav').evaluate(nav=>{
+     const center=el=>el.getBoundingClientRect().x+el.getBoundingClientRect().width/2;
+     return nav.scrollWidth===nav.clientWidth && [...nav.querySelectorAll('button svg')].every(svg=>Math.abs(center(svg)-center(nav.querySelector('#sidebarToggle')))<1);
+    }));
     await page.reload();
     await $('#desktopNav.collapsed [data-page=overview]').waitFor();
     await $('#desktopNav [data-page=accounts]').hover();
@@ -228,6 +234,8 @@ test('Padrão visual no Chrome',async t=>{
     await go('accounts');
     assert.equal(await $('#view [data-action=account]:visible').count(),1);
     assert.equal(await $('#view .empty [data-action=account]').count(),Number(empty));
+    await go('insights');
+    if(empty)assert.deepEqual(await $('#view .section-empty span').allInnerTexts(),['Nenhuma despesa por categoria neste período.','Nenhuma meta cadastrada.']);
     await go('reconciliation');
     assert.equal(await $('.reconciliation-section .badge').count(),3);
     if(empty){

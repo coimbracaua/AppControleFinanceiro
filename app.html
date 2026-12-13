@@ -19,6 +19,7 @@
 button,input,select,summary{min-height:44px}button{white-space:normal}.text{min-width:44px}.actions,.panelhead,.row{flex-wrap:wrap}.actions>*{min-width:0}.panelhead>*,.row>*{min-width:0}.panel,.card,.modal,.secondary,input,select,.install-control{background:var(--surface)}
 .panel,.card,.goal-card{min-width:0}.panel h2,.panel h3,.card h2,.card h3,p,td,summary{overflow-wrap:anywhere}.help{font-size:12px}.footer{color:var(--muted)}th{background:var(--bg);color:var(--muted);font-size:11px}.tag{color:var(--muted);font-size:11px}.legend{font-size:12px}.empty .empty-icon{background:var(--mint);color:var(--green)}.card p,.kpi-subtitle{color:var(--muted)}.value{overflow-wrap:anywhere}.theme-control{margin-left:auto}.theme-control select{max-width:170px;font-size:12px}
 .modal{max-height:calc(100dvh - 28px);overflow:auto;overscroll-behavior:contain}.modal .actions{position:sticky;bottom:-1px;background:var(--surface);padding:10px 0}.field{min-width:0}input,select{width:100%}input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--green)}.check-field{display:flex;align-items:center;gap:10px;min-height:44px}.table-wrap{max-width:100%;overflow:auto}.table-wrap:focus{outline:2px solid var(--focus)}
+*{scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
 .desktop-nav{display:none}.module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.module-group h2{font-size:15px}.module-links{display:grid;gap:8px}.module-links button{text-align:left;display:flex;justify-content:space-between;align-items:center;background:var(--surface);color:var(--ink);border:1px solid var(--line)}.module-links button:hover{background:var(--mint)}
 .overview-tools{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:0 0 18px}.overview-tools .actions{gap:8px}.dashboard-alert{margin-bottom:18px}.skeleton-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.skeleton{height:125px;border-radius:14px;background:var(--line)}.loading-copy{margin:20px 0}.chart-data{margin-top:18px}.chart-data summary{font-size:13px}.bar-group{min-width:0}.hero{margin-bottom:20px}.kpi-value{font-variant-numeric:tabular-nums}.bottom-nav .nav-symbol{font-size:22px;line-height:1.1}.bottom-nav .quick-add{background:#245c4c;color:#fff}.bottom-nav{background:var(--surface)!important}.toast{z-index:50;background:#193e36;color:#fff}.positive{color:#245c4c}.negative{color:#a83d34}:root[data-theme=dark] .logo{background:#245c4c;color:#e3efb5}
 :root[data-theme=dark] button:not(.text):not(.secondary):not([data-page]):not(.install-control):not(.ui-select){background:#407f5e;color:#fff}
@@ -63,14 +64,15 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 @media(min-width:1000px){
 .desktop-nav{width:252px;padding:14px 12px;transition:width 180ms ease-out}
 .desktop-nav+#mainContent{margin-left:252px;transition:margin-left 180ms ease-out}
-.desktop-nav.collapsed{width:76px}.desktop-nav.collapsed+#mainContent{margin-left:76px}
+.desktop-nav.collapsed{width:76px;padding-inline:6px}.desktop-nav.collapsed+#mainContent{margin-left:76px}
 .desktop-nav button{display:flex;align-items:center;gap:10px;min-height:44px;overflow:hidden;white-space:nowrap;padding-inline:10px;font-size:14px}
 .desktop-nav button svg{flex:none}
 .desktop-nav button:hover{background:var(--mint);color:var(--green)}
-.desktop-nav.collapsed button{justify-content:center}
+.desktop-nav.collapsed button{justify-content:center;width:44px;margin-inline:auto;padding-inline:0}
+.desktop-nav.collapsed #sidebarToggle{margin-inline:auto}
 .desktop-nav.collapsed h2,.desktop-nav.collapsed button span{display:none}
 .desktop-nav.collapsed .nav-group+.nav-group{border-top:1px solid var(--line);padding-top:8px}
-.desktop-nav #sidebarToggle{width:44px;height:44px;margin:2px 0 16px 3px;justify-content:center;background:var(--surface);border:1px solid var(--muted);color:var(--ink)}
+.desktop-nav #sidebarToggle{width:44px;height:44px;margin:2px 0 16px 0;justify-content:center;background:var(--surface);border:1px solid var(--muted);color:var(--ink)}
 }
 #sidebarToggle svg{transform:rotate(90deg);transition:transform 170ms ease-out}
 #sidebarToggle[aria-expanded=false] svg{transform:rotate(-90deg)}
