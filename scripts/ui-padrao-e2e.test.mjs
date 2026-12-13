@@ -138,7 +138,18 @@ test('Padrão visual no Chrome',async t=>{
    const mark=(await contrast(page,'#fields input[type=checkbox]','::after'))(1,4);
    await shot('checkbox');
    await key('Escape');
+   const checkRecords=async()=>{
+    const lists=$('#view .record-list');
+    assert.ok(await lists.count());
+    for(const list of await lists.all()){
+     assert.ok(await list.evaluate(el=>el.scrollWidth===el.clientWidth));
+     assert.equal(await list.locator('tbody tr').first().evaluate(el=>getComputedStyle(el).display),mobile?'grid':'table-row');
+     assert.equal(await list.locator('td:not([data-heading])').count(),0);
+    }
+   };
+   await checkRecords();
    await go('transactions');
+   await checkRecords();
    const status=$('#statusFilter + .ui-select');
    await status.focus();
    await key('Enter');
@@ -232,6 +243,12 @@ test('Padrão visual no Chrome',async t=>{
    assert.equal(await $('#sheetColumns .ui-select').count(),8);
    await key('Escape');
    await go('planning');
+   assert.equal(await $('.planning-count').filter({hasText:/^0 lanç/}).count(),0);
+   assert.equal(await $('.day-markers:visible').count(),mobile?1:0);
+   assert.match(await $('.planning-day[data-planning-date="'+date+'"]').getAttribute('aria-label'),/2 lançamentos/);
+   await $('.planning-chart + details summary').click();
+   await checkRecords();
+   await $('.planning-chart + details summary').click();
    await $('#planningMode + .ui-select').click();
    await $('.ui-list').waitFor();
    await key('End');
@@ -251,13 +268,15 @@ test('Padrão visual no Chrome',async t=>{
      await shot(name+'-vazio');
     }
     await go('insights');
+    assert.equal(await $('.insights-panels > section.panel').count(),5);
+    assert.equal(await $('.insights-panels .cards > :not(.card)').count(),0);
     if(empty)assert.deepEqual(await $('#view .section-empty span').allInnerTexts(),['Nenhuma despesa por categoria neste período.','Nenhuma meta cadastrada.','Nenhum fechamento registrado.']);
     await go('reconciliation');
     assert.equal(await $('.reconciliation-section .badge').count(),3);
     if(empty){
      assert.equal(await $('.section-empty').count(),4);
      assert.deepEqual(await $('.reconciliation-section .badge').allInnerTexts(),['0','0','0']);
-    }else assert.equal(await $('#manual-check tbody tr').count(),1);
+    }else {assert.equal(await $('#manual-check tbody tr').count(),1);await checkRecords()}
     await shot(empty?'conciliacao-vazia':'conciliacao');
    }
    assert.deepEqual(errors,[]);
