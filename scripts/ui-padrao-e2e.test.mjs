@@ -389,10 +389,11 @@ test('Agendas: foco por registro, históricos e confirmações',async t=>{
  for(const id of ['s','s2'])base=S.createSubscription(base,{...common,id,name:'Serviço '+id,amount:1999,frequency:'monthly'},options);
  base=D.saveDebt(base,{...common,id:'d',name:'Notebook',creditor:'Loja',originalAmount:120000,charges:10000},options);
  base=R.createSeries(base,{...common,id:'r',description:'Aluguel',amount:120000,type:'expense',frequency:'monthly'},options);
- for(const width of [360,1366])for(const colorScheme of ['light','dark']){
-  const page=await browser.newPage({viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
+ for(const width of [360,1280])for(const colorScheme of ['light','dark']){
+  const context=await browser.newContext({viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
+  const page=await context.newPage();
   await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
-  page.setDefaultTimeout(4000);
+  page.setDefaultTimeout(10000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   let data=structuredClone(base);
@@ -404,7 +405,9 @@ test('Agendas: foco por registro, históricos e confirmações',async t=>{
    return r.fulfill({json:{revision:1,data}});
   });
   const $=sel=>page.locator(sel);
+  const saved=()=>page.waitForResponse(r=>r.url()==='http://localhost/api/state'&&r.request().method()==='PUT'&&r.ok());
   const go=async name=>{
+   await $('#view[aria-busy=false]').waitFor({state:'attached'});
    if(width===360)await $('.bottom-nav [data-page=more]').click();
    await $((width===360?'#view':'#desktopNav')+' [data-page='+name+']').click();
   };
@@ -413,8 +416,13 @@ test('Agendas: foco por registro, históricos e confirmações',async t=>{
    if(process.env.BOLSO_UI_SHOTS)await page.screenshot({path:process.env.BOLSO_UI_SHOTS+'/'+width+'-'+colorScheme+'-'+name+'.png'});
   };
   const submit=async(id,message,button='#save')=>{
-   await $(button).click();
-   await page.waitForFunction(id=>document.activeElement.closest('[data-agenda]')?.dataset.agenda===id,id);
+   // A confirmação fecha antes da resposta e devolve temporariamente o foco ao botão antigo.
+   await Promise.all([saved(),$(button).click()]);
+   await page.waitForFunction(id=>{
+    const el=document.activeElement;
+    return !document.querySelector('dialog[open]')&&document.querySelector('#view[aria-busy=false]')&&
+     el.matches('h3,strong')&&el.closest('[data-agenda]')?.dataset.agenda===id;
+   },id);
    assert.match(await $('#toast').innerText(),message);
    assert.ok(await page.evaluate(()=>{
     const rect=document.activeElement.getBoundingClientRect();
@@ -442,7 +450,8 @@ test('Agendas: foco por registro, históricos e confirmações',async t=>{
   await $('#save').click();
   await $('[data-delete-debt]').click();
   assert.match(await $('#confirmMessage').innerText(),/Notebook.*1\.300,00/);
-  await $('#confirmYes').click();
+  await Promise.all([saved(),$('#confirmYes').click()]);
+  await $('[data-agenda=d]').waitFor({state:'detached'});
   await page.waitForFunction(()=>document.activeElement.matches('[data-action=debt]'));
   data=structuredClone(base);
   await page.reload();
@@ -451,14 +460,18 @@ test('Agendas: foco por registro, históricos e confirmações',async t=>{
   await $('[data-pay-debt]').first().click();
   assert.ok(await $('#cancel').isVisible());
   await submit('d',/Pagamento da parcela/);
-  await check('dividas');
+  const paid=$('[data-agenda=d] [data-history=paid]');
+  await paid.locator('summary').click();
+  await paid.locator('tbody tr').first().waitFor();
+  await paid.evaluate(el=>el.scrollIntoView({block:'center'}));
+  await check('pagamento-registrado');
   await go('planning');
   await $('[data-cancel-series]').click();
   assert.match(await $('#confirmMessage').innerText(),/Aluguel.*1\.200,00/);
   await submit('r',/previstas canceladas/,'#confirmYes');
   await check('recorrencias');
   assert.deepEqual(errors,[]);
-  await page.close();
+  await context.close();
  }
 });
 
