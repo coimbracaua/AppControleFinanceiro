@@ -1,0 +1,169 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {openChrome} from './test-chrome.mjs';
+import {withSpreadsheet} from './build-spreadsheet.mjs';
+
+const html=await withSpreadsheet(await readFile(new URL('../app.html',import.meta.url),'utf8'));
+const date=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+function fixture(empty){
+ const data={schemaVersion:2,accounts:[],transactions:[],goals:[]};
+ if(!empty){
+  data.accounts.push({id:'a',name:'Conta teste',initial:100000});
+  for(const status of ['planned','realized'])data.transactions.push({
+   id:status,status,date,realizedDate:status==='planned'?null:date,amount:12050,account:'a',
+   type:'expense',category:'Outros',goal:null,description:status==='planned'?'Previsto teste':'Mercado'
+  });
+ }
+ return data;
+}
+async function contrast(page,selector,pseudo=null){
+ const colors=await page.locator(selector).first().evaluate((el,pseudo)=>{
+  const c=getComputedStyle(el,pseudo);
+  return [c.color,c.backgroundColor,c.outlineColor,c.borderTopColor,getComputedStyle(el).backgroundColor];
+ },pseudo);
+ const lum=color=>color.match(/\d+/g).slice(0,3).reduce((total,n,i)=>{
+  const v=n/255;
+  return total+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ },.05);
+ return (i,j)=>{const ratio=lum(colors[i])/lum(colors[j]);return +Math.max(ratio,1/ratio).toFixed(2)};
+}
+test('Padrão visual no Chrome',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ for(const width of [360,1280])for(const colorScheme of ['light','dark']){
+  await t.test(width+' '+colorScheme,async t=>{
+   const mobile=width===360;
+   const page=await browser.newPage({viewport:{width,height:mobile?800:900},colorScheme,reducedMotion:'reduce'});
+   t.after(()=>page.close());
+   page.setDefaultTimeout(4000);
+   const errors=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   let empty=false;
+   await page.route('**/*',route=>{
+    const url=route.request().url();
+    if(url==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+    if(url==='http://localhost/api/state')return route.fulfill({json:{revision:1,data:fixture(empty)}});
+    return route.abort();
+   });
+   const $=s=>page.locator(s);
+   const key=k=>page.keyboard.press(k);
+   const shot=async name=>{
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth),name);
+    assert.equal(await $('select:not(.ui-native)').count(),0);
+    if(process.env.BOLSO_UI_SHOTS){
+     if(name==='ajustes'){
+      await page.setViewportSize({width,height:await page.evaluate(()=>document.documentElement.scrollHeight)});
+      await page.evaluate(()=>window.scrollTo(0,0));
+     }
+     await page.screenshot({path:process.env.BOLSO_UI_SHOTS+'/'+width+'-'+colorScheme+'-'+name+'.png',animations:'disabled',fullPage:false});
+     if(name==='ajustes')await page.setViewportSize({width,height:mobile?800:900});
+    }
+   };
+   const go=async name=>{
+    if(mobile)await $('.bottom-nav [data-page=more]').click();
+    await $((mobile?'#view':'#desktopNav')+' [data-page="'+name+'"]').click();
+   };
+   await page.goto('http://localhost/');
+   await $('#view .cards').first().waitFor();
+   await shot('mes');
+   if(mobile){
+    await $('.bottom-nav [data-page=more]').click();
+    await shot('mais');
+    await $('.bottom-nav [data-page=overview]').click();
+   }else{
+    await $('#sidebarToggle').click();
+    await page.reload();
+    await $('#desktopNav.collapsed [data-page=overview]').waitFor();
+    await $('#desktopNav [data-page=accounts]').hover();
+    await $('.ui-tooltip.visible').waitFor();
+    assert.equal(await $('.ui-tooltip').innerText(),'Contas');
+    await shot('recolhido');
+    await key('Escape');
+    await $('#sidebarToggle').click();
+    assert.equal(await $('#sidebarToggle').getAttribute('aria-expanded'),'true');
+   }
+   await $('#view [data-action=preferences]').click();
+   const cb=$('#fields input[type=checkbox]').first();
+   await cb.focus();
+   await key('Space');
+   assert.equal(await cb.isChecked(),false);
+   const border=(await contrast(page,'#fields input[type=checkbox]'))(3,1);
+   await $('#fields label.check-field').first().click();
+   assert.ok(await cb.isChecked());
+   const mark=(await contrast(page,'#fields input[type=checkbox]','::after'))(1,4);
+   await shot('checkbox');
+   await key('Escape');
+   await go('transactions');
+   const status=$('#statusFilter + .ui-select');
+   await status.focus();
+   await key('Enter');
+   await $('.ui-list:focus').waitFor();
+   const selected=await contrast(page,'.ui-list [aria-selected=true]');
+   const focus=selected(2,1);
+   const text=selected(0,1);
+   await key('ArrowDown');
+   await shot('seletor');
+   await key('Enter');
+   assert.equal(await $('#statusFilter').inputValue(),'realized');
+   assert.match(await $('#results').innerText(),/Mercado/);
+   assert.doesNotMatch(await $('#results').innerText(),/Previsto teste/);
+   await status.press('ArrowDown');
+   await $('.ui-list:focus').waitFor();
+   await key('Escape');
+   assert.ok(await status.evaluate(el=>el===document.activeElement));
+   await status.press('Space');
+   await $('.ui-list:focus').waitFor();
+   for(const [letter,value] of [['End','Previstos'],['Home','Todas as situações'],['r','Realizados']]){
+    await key(letter);
+    assert.equal(await $('.ui-list .pointed').innerText(),value);
+   }
+   await key('Tab');
+   assert.equal(await $('.ui-list').count(),0);
+   await $('[data-edit-tx=realized]').click();
+   await $('#closeModal').focus();
+   await $('.ui-tooltip.visible').waitFor();
+   const tooltip=(await contrast(page,'.ui-tooltip'))(0,1);
+   await shot('tooltip');
+   console.log({width,colorScheme,focus,text,border,mark,tooltip});
+   assert.ok(focus>=3&&text>=4.5&&border>=3&&mark>=3&&tooltip>=4.5);
+   await key('Escape');
+   await go('goals');
+   await $('#view [data-action=goal]').click();
+   await $('#fields [name=icon] + .ui-select').click();
+   await $('.ui-list:focus').waitFor();
+   assert.equal(await $('.ui-list [role=option] svg').count(),5);
+   await shot('simbolo');
+   await key('Escape');
+   await key('Escape');
+   await $('#view [data-info=info-goals]').click();
+   assert.ok(await $('#info-goals').evaluate(el=>el.open));
+   await $('#info-rules summary').click();
+   await shot('ajustes');
+   await $('#view [data-action=import-sheet]').click();
+   await $('#sheetFile').setInputFiles({name:'teste.csv',mimeType:'text/csv',buffer:Buffer.from('Data;Descrição;Tipo;Valor\n01/01/2026;Teste;Despesa;10,00')});
+   await $('#sheetDefaultAccount + .ui-select').click();
+   await $('.ui-list:focus').waitFor();
+   await key('ArrowDown');
+   await key('Enter');
+   assert.equal(await $('#sheetDefaultAccount').inputValue(),'Conta teste');
+   assert.equal(await $('#sheetColumns .ui-select').count(),8);
+   await key('Escape');
+   await go('planning');
+   await $('#planningMode + .ui-select').click();
+   await $('.ui-list:focus').waitFor();
+   await key('End');
+   await key('Enter');
+   assert.equal(await $('#planningMode').inputValue(),'day');
+   await shot('planejamento');
+   for(const value of [false,true]){
+    empty=value;
+    if(empty)await page.reload();
+    await go('accounts');
+    assert.equal(await $('#view [data-action=account]:visible').count(),1);
+    assert.equal(await $('#view .empty [data-action=account]').count(),Number(empty));
+   }
+   assert.deepEqual(errors,[]);
+  });
+ }
+});
