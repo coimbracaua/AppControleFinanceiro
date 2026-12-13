@@ -461,3 +461,53 @@ test('Agendas: foco por registro, históricos e confirmações',async t=>{
   await page.close();
  }
 });
+
+test('Menu: tooltip respeita foco visível e sai após clique do mouse',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ for(const width of [360,1280])for(const colorScheme of ['light','dark']){
+  const mobile=width===360;
+  const context=await browser.newContext({viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
+  try{
+   const page=await context.newPage();
+   await page.clock.install();
+   await page.route('**/*',r=>{
+    const url=r.request().url();
+    if(url==='http://localhost/')return r.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+    if(url==='http://localhost/api/state')return r.fulfill({json:{revision:1,data:fixture(false)}});
+    return r.abort();
+   });
+   await page.goto('http://localhost/');
+   await page.locator('#view .cards').first().waitFor();
+   const trigger=page.locator(mobile?'.bottom-nav [data-page=more]':'#sidebarToggle');
+   // O menu móvel tem rótulos visíveis. Ativamos a mesma dica só nesta página de teste.
+   if(mobile)await trigger.evaluate(el=>el.dataset.tooltip='Mais');
+   const before=page.locator(mobile?'.bottom-nav [data-page=cards]':'#themeControl + button');
+   const tip=page.locator('#action-tooltip.visible');
+   const shot=async name=>{
+    if(process.env.BOLSO_UI_SHOTS)await page.screenshot({path:process.env.BOLSO_UI_SHOTS+'/'+width+'-'+colorScheme+'-'+name+'.png'});
+   };
+   await before.focus();
+   await page.keyboard.press('Tab');
+   assert.ok(await trigger.evaluate(el=>el.matches(':focus-visible')));
+   await tip.waitFor();
+   await trigger.hover();
+   await page.mouse.move(width-30,300);
+   // Avança o relógio do navegador além do atraso de saída, sem espera real.
+   await page.clock.fastForward(250);
+   assert.ok(await tip.isVisible());
+   assert.equal(await trigger.getAttribute('aria-describedby'),'action-tooltip');
+   await shot('tooltip-teclado');
+   await page.keyboard.press('Shift+Tab');
+   await tip.waitFor({state:'hidden'});
+   await page.keyboard.press('Tab');
+   await trigger.hover();
+   await tip.waitFor();
+   await trigger.click();
+   await page.mouse.move(width-30,300);
+   await tip.waitFor({state:'hidden'});
+   assert.equal(await trigger.getAttribute('aria-describedby'),null);
+   await shot('tooltip-mouse');
+  }finally{await context.close()}
+ }
+});
