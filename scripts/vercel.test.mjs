@@ -40,3 +40,53 @@ test('Vercel recusa excesso em bytes UTF-8 antes de gravar objeto ou texto',asyn
  for(const body of [payload,JSON.stringify(payload)])assert.equal((await request(app,'state','PUT',body,cookie)).statusCode,413);
  assert.equal((await request(app,'state','GET',null,cookie)).json.revision,0);
 });
+
+import {checkLogin,loginSource} from '../lib/login-limits.js';
+
+test('Bloqueio progressivo por origem e conta, concorrência, expiração e sucesso',async()=>{
+ let time=0,doc=null,etag=0;
+ const store={
+  read:async()=>structuredClone(doc),
+  async write(k,value,expected){
+   if((doc?.etag??null)!==expected)throw Error('conflict');
+   doc={value,etag:String(++etag)};
+  },
+  conflict:e=>e.message==='conflict'
+ };
+ const attempt=(ip,ok=false)=>checkLogin(store,ip,()=>ok,()=>time);
+ const results=await Promise.all(Array.from({length:5},()=>attempt('a')));
+ assert.equal(results.filter(r=>r.retry===60).length,1);
+ assert.equal((await attempt('b')).retry,60);
+ time+=60000;
+ assert.equal((await attempt('b',true)).valid,true);
+ assert.equal((await attempt('a')).retry,300);
+ time+=300000;
+ assert.equal((await attempt('a')).retry,900);
+ time+=900000;
+ assert.equal((await attempt('a',true)).valid,true);
+ for(let i=0;i<4;i++)assert.equal((await attempt('a')).valid,false);
+ time+=1800001;
+ assert.equal((await attempt('a')).valid,false);
+ const key=loginSource({headers:{'x-vercel-forwarded-for':'192.0.2.10'}},'teste');
+ assert.match(key,/^[a-f0-9]{64}$/);
+});
+
+test('A quinta senha incorreta bloqueia inclusive outra instância com Retry-After',async()=>{
+ let time=0;
+ const values=new Map();
+ const store={read:async k=>values.get(k),write:async(k,value)=>values.set(k,{value,etag:'v'}),conflict:()=>false};
+ const instance=()=>createApp(store,{setupHost:'finance.vercel.app',now:()=>time});
+ const password='teste somente local';
+ await request(instance(),'auth','POST',{mode:'setup',password});
+ for(let i=0;i<5;i++){
+  const result=await request(instance(),'auth','POST',{password:'valor incorreto'});
+  assert.equal(result.statusCode,i===4?429:401);
+  if(i===4)assert.equal(result.headers['Retry-After'],'60');
+ }
+ time+=1000;
+ const locked=await request(instance(),'auth','POST',{password});
+ assert.equal(locked.headers['Retry-After'],'59');
+ assert.equal(locked.headers['Set-Cookie'],undefined);
+ time+=59000;
+ assert.equal((await request(instance(),'auth','POST',{password})).statusCode,200);
+});

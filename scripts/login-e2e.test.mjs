@@ -125,3 +125,38 @@ test('Chrome: cadastro, acesso recusado e recuperação de falha no login da Ver
   await page.waitForSelector('#loginForm');
  }
 });
+
+test('Login aguarda Retry-After na quinta falha no celular e desktop',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ await import('./build-vercel.mjs');
+ const html=await readFile('public/index.html','utf8');
+ for(const width of [360,1280]){
+  const page=await browser.newPage({viewport:{width,height:800},serviceWorkers:'block'});
+  await page.clock.install();
+  page.setDefaultTimeout(6000);
+  let failures=0;
+  await page.route('**/*',route=>{
+   const req=route.request(),path=new URL(req.url()).pathname;
+   if(path==='/')return route.fulfill({contentType:'text/html;charset=utf-8',body:html});
+   if(path==='/api/state')return route.fulfill({status:401,json:{}});
+   if(path!=='/api/auth')return route.abort();
+   if(req.method()==='GET')return route.fulfill({json:{configured:true}});
+   return ++failures<5?route.fulfill({status:401,json:{error:'Senha incorreta.'}}):
+    route.fulfill({status:429,headers:{'Retry-After':'60'},json:{error:'Muitas tentativas.'}});
+  });
+  await page.goto('http://localhost/');
+  await page.fill('#password','senha sintética');
+  for(let n=1;n<=5;n++){
+   await page.click('#loginButton');
+   await page.waitForSelector('#loginError:not(:empty)');
+   assert.equal(failures,n);
+   assert.equal(await page.innerText('#loginError'),n===5?'Muitas tentativas. Tente de novo em 1 minuto.':'Senha incorreta.');
+  }
+  assert.ok(await page.isDisabled('#loginButton'));
+  if(process.env.BOLSO_LOCK_SHOTS)await page.screenshot({path:process.env.BOLSO_LOCK_SHOTS+'/'+width+'.png',mask:[page.locator('#password')]});
+  await page.clock.fastForward(61000);
+  assert.ok(await page.isEnabled('#loginButton'));
+  await page.close();
+ }
+});

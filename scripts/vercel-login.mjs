@@ -102,8 +102,20 @@ async function showLogin(){
   input.type=input.type==='password'?'text':'password';
   toggle.setAttribute('aria-pressed',String(input.type==='text'));
  };
+ let lockedUntil=0;
+ function countdown(){
+  if(!form.isConnected)return;
+  const remaining=lockedUntil-Date.now();
+  const minutes=Math.ceil(remaining/60000);
+  const error=$('#loginError');
+  $('#loginButton').disabled=remaining>0;
+  const message=remaining>0?'Muitas tentativas. Tente de novo em '+minutes+(minutes===1?' minuto.':' minutos.'):'';
+  if(error.textContent!==message)error.textContent=message;
+  if(remaining>0)setTimeout(countdown,Math.min(remaining,1000));
+ }
  form.onsubmit=async e=>{
   e.preventDefault();
+  if($('#loginButton').disabled)return;
   const password=$('#password').value;
   const error=$('#loginError'),button=$('#loginButton');
   error.textContent='';
@@ -115,10 +127,15 @@ async function showLogin(){
   button.disabled=true;
   try{
    const response=await requestApp('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password,mode:setup?'setup':'login'})});
+   if(response.status===429){
+    lockedUntil=Date.now()+(Number(response.headers.get('Retry-After'))||60)*1000;
+    countdown();
+    return;
+   }
    const result=await response.json();
    if(!response.ok){error.textContent=result.error||'Não foi possível entrar.';return}
    await load();
   }catch(err){error.textContent=err.message===offlineMessage?offlineMessage:'Não foi possível conectar. Tente novamente.'}
-  finally{button.disabled=false}
+  finally{button.disabled=Date.now()<lockedUntil}
  };
 }
