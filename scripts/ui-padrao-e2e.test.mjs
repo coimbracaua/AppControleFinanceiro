@@ -645,7 +645,8 @@ test('Extrato filtrado, destinos de transferência e foco após excluir',async t
   const message=await $('#confirmMessage').innerText();
   for(const part of ['Entre contas','120,50','Conta teste','Carteira'])assert.ok(message.includes(part),message);
   await $('#confirmYes').click();
-  await $('[data-edit-tx]:focus').waitFor();
+  await $('#undoTx:focus').waitFor();
+  await $('[data-edit-tx]:focus').waitFor({timeout:10000});
   assert.equal(await $('[data-edit-tx=pix]').count(),0);
  }
 });

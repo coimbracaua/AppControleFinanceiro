@@ -327,7 +327,7 @@ function totals(s=state){return FinanceDomain.totals(s)}
 const effectiveDate=t=>FinanceDomain.transactionDate(t),statusLabel=t=>t.status==='realized'?'Realizado':t.date<today()?'Previsto · vencido':'Previsto';
 const monthly=()=>state.transactions.filter(t=>effectiveDate(t).startsWith($('#month').value));const sum=(ts,type)=>ts.filter(t=>(t.type===type||type==='expense'&&t.type==='refund')&&t.status==='realized').reduce((a,t)=>a+(t.type==='refund'?-t.amount:t.amount),0);
 let toastTimer;
-function toast(s){if(toastTimer)clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.remove('hidden');toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),4500)}
+function toast(s){dismissDeletion?.();if(toastTimer)clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.remove('hidden');toastTimer=setTimeout(()=>$('#toast').classList.add('hidden'),4500)}
 function empty(icon,title,desc,action,label){return InsightsView.emptyState(icon,desc,{title,action,label})}
 function progress(g){const value=totals().goals[g.id]||0,pct=Math.min(100,Math.round(value/g.target*100));return '<div class="goal-row"><div class="goal-row-top"><span>'+esc(g.name)+'</span><small>'+pct+'%</small></div><div class="progress" role="progressbar" aria-label="'+esc(g.name)+'" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100"><div style="width:'+pct+'%"></div></div><div class="goal-row-top" style="margin-top:7px"><small>'+money(value)+' de '+money(g.target)+' · Projetado: '+money(totals().projectedGoals[g.id])+'</small></div></div>'}
 function table(ts,short=false){if(!ts.length)return empty('transactions','Seu próximo passo começa aqui.','Registre uma receita ou despesa para acompanhar seus movimentos neste mês.','transaction','Adicionar lançamento');return '<div class="table-wrap"><table><thead><tr><th>Descrição</th><th>Categoria</th><th>Data efetiva / prevista</th><th>Situação</th><th>Conta</th><th>Valor</th><th>Ações</th></tr></thead><tbody>'+[...ts].sort((a,b)=>effectiveDate(b).localeCompare(effectiveDate(a))).slice(0,short?5:10000).map(t=>'<tr><td>'+esc(t.description)+'<br>'+(t.type==='transfer'?'<span class="tag tx-transfer">Transferência</span>':'<small style="color:var(--muted);font-weight:400">'+types[t.type]+'</small>')+'</td><td><span class="tag">'+esc(t.category)+'</span></td><td>'+esc(effectiveDate(t).split('-').reverse().join('/'))+'</td><td><span class="tag tx-'+(t.status==='realized'?'realized':t.date<today()?'overdue':'planned')+'">'+statusLabel(t)+'</span></td><td>'+(esc(state.accounts.find(a=>a.id===t.account)?.name)+(t.type==='transfer'?' → '+esc(state.accounts.find(a=>a.id===t.destinationAccount)?.name):''))+'</td><td class="'+(['income','refund'].includes(t.type)?'positive':t.type==='expense'?'negative':'')+'">'+(['income','refund'].includes(t.type)?'+ ':t.type==='expense'?'− ':'')+money(t.amount)+'</td><td><button class="text" data-edit-tx="'+esc(t.id)+'" aria-label="Editar '+esc(t.description)+'">✎<span class="touch-label">Editar</span></button><button class="text danger" data-delete-tx="'+esc(t.id)+'" aria-label="Excluir '+esc(t.description)+'">×<span class="touch-label">Excluir</span></button></td></tr>').join('')+'</tbody></table></div>'}
@@ -575,18 +575,50 @@ function updateTx(){const el=$('#form select[name=type]');const status=$('#form 
  }
  syncConnection();
  const reserve=['reserve','withdraw'].includes(el.value);$('#goalField').classList.toggle('hidden',!reserve);$('#txHelp').textContent=transfer?'Transferência interna: sai da origem e entra no destino, sem alterar receitas ou despesas. Reservas permanecem na conta original. '+(planned?'Afeta apenas os saldos projetados.':'Usa somente o saldo realizado disponível da origem.'):planned?'Previsto: afeta somente a projeção. Confirme a realização quando acontecer.':reserve?'Aportes e resgates não alteram o saldo total da conta. Resgate da mesma conta onde o dinheiro foi reservado.':'O valor será somado ou descontado do saldo da conta.'}
+let dismissDeletion;
+function offerUndo(removed,position,target){
+ dismissDeletion?.();
+ const version=revision,notice=document.createElement('div');
+ notice.className='toast';
+ notice.innerHTML='Lançamento excluído. <button type="button" id="undoTx" class="secondary">Desfazer</button>';
+ document.body.append(notice);
+ $('#toast').classList.add('hidden');
+ const button=notice.querySelector('button');
+ function dismiss(){
+  const focused=document.activeElement===button;
+  clearTimeout(timer);
+  notice.remove();
+  dismissDeletion=null;
+  if(focused)(target?.isConnected?target:$('#mainContent')).focus();
+ }
+ const timer=setTimeout(dismiss,5000);
+ dismissDeletion=dismiss;
+ button.onclick=async()=>{
+  if(version!==revision){dismiss();return toast('Os dados mudaram. Revise seus lançamentos.')}
+  const next=structuredClone(state);
+  next.transactions.splice(position,0,removed);
+  dismiss();
+  try{
+   await persist(next,'Lançamento restaurado.');
+   document.querySelector('[data-edit-tx="'+CSS.escape(removed.id)+'"]')?.focus();
+  }catch(error){toast(error.message)}
+ };
+ button.focus({preventScroll:true});
+}
 async function persistDeletion(next,kind,key){
  const removed=kind==='tx'&&state.transactions.find(t=>t.id===key);
  const messages={account:'Conta excluída.',tx:removed?.type==='transfer'?'Transferência excluída.':'Lançamento excluído.',goal:'Reserva excluída.',budget:'Orçamento excluído.',wish:'Compra planejada excluída.'};
  const selector='[data-edit-'+kind+']';
  const index=kind?[...document.querySelectorAll('#view '+selector)].findIndex(el=>el.getAttribute('data-edit-'+kind)===key):-1;
  const origin=page;
+ const position=removed?state.transactions.indexOf(removed):-1;
  await persist(next,messages[kind]);
  if(page!==origin)return;
  if(kind){
   const buttons=document.querySelectorAll('#view '+selector);
   const fallback=kind==='tx'?$('#search')||[...document.querySelectorAll('#newTx,[data-action=transaction]')].find(el=>el.getClientRects().length):$('#view [data-action="'+kind+'"]');
   const target=buttons[index]||buttons[index-1]||fallback;
+  if(removed)return offerUndo(removed,position,target);
   if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'center'});return}
  }
  if(document.activeElement===document.body)$('#title')?.focus?.();
