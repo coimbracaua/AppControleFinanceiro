@@ -593,3 +593,49 @@ test('Planejamento: contraste, limites, simulação em um clique e foco após ex
   await page.close();
  }
 });
+
+test('Extrato filtrado, destinos de transferência e foco após excluir',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ for(const width of [360,1280]){
+  const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  page.setDefaultTimeout(6000);
+  const data=fixture(false);
+  data.accounts.push({id:'b',name:'Carteira',initial:0});
+  data.transactions.push({...data.transactions[1],id:'pix',description:'Entre contas',type:'transfer',destinationAccount:'b'});
+  await page.route('**/*',route=>{
+   const url=route.request().url();
+   if(url==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+   if(url==='http://localhost/api/state')return route.fulfill({json:{revision:1,data}});
+   return route.abort();
+  });
+  const $=s=>page.locator(s);
+  await page.goto('http://localhost/');
+  await $('#view[aria-busy=false]').waitFor();
+  if(width===360)await $('.bottom-nav [data-page=more]').click();
+  await $((width===360?'#view':'#desktopNav')+' [data-page=transactions]').click();
+  await $('#search').fill('Mercado');
+  assert.ok(await $('#results .record-list').evaluate(e=>e.scrollWidth<=e.clientWidth));
+  await $('#search').fill('inexistente');
+  await $('[data-action=clear-filters]').click();
+  assert.ok(await $('#search').evaluate(e=>e===document.activeElement));
+  await $('[data-edit-tx=pix]').click();
+  const destinations=()=>$('#fields [name=destinationAccount] option').evaluateAll(opts=>opts.map(o=>o.value));
+  assert.deepEqual(await destinations(),['b']);
+  await $('#fields [name=account] + .ui-select').click();
+  await $('.ui-list [role=option]').filter({hasText:'Carteira'}).click();
+  assert.deepEqual(await destinations(),['a']);
+  await $('#fields [name=amount]').fill('5000');
+  await $('#save').click();
+  await $('#formError:visible').waitFor();
+  assert.ok(await $('#formError').evaluate(e=>e.scrollHeight<=e.clientHeight));
+  await $('#closeModal').click();
+  await $('[data-delete-tx=pix]').click();
+  const message=await $('#confirmMessage').innerText();
+  for(const part of ['Entre contas','120,50','Conta teste','Carteira'])assert.ok(message.includes(part),message);
+  await $('#confirmYes').click();
+  await $('[data-edit-tx]:focus').waitFor();
+  assert.equal(await $('[data-edit-tx=pix]').count(),0);
+ }
+});
