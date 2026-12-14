@@ -271,9 +271,9 @@ test('Padrão visual no Chrome',async t=>{
    assert.equal(await $('.planning-count').filter({hasText:/^0 lanç/}).count(),0);
    assert.equal(await $('.day-markers:visible').count(),mobile?1:0);
    assert.match(await $('.planning-day[data-planning-date="'+date+'"]').getAttribute('aria-label'),/2 lançamentos/);
-   await $('.planning-chart + details summary').click();
+   await $('.planning-chart ~ details summary').click();
    await checkRecords();
-   await $('.planning-chart + details summary').click();
+   await $('.planning-chart ~ details summary').click();
    await $('#planningMode + .ui-select').click();
    await $('.ui-list').waitFor();
    await key('End');
@@ -637,5 +637,48 @@ test('Extrato filtrado, destinos de transferência e foco após excluir',async t
   await $('#confirmYes').click();
   await $('[data-edit-tx]:focus').waitFor();
   assert.equal(await $('[data-edit-tx=pix]').count(),0);
+ }
+});
+
+test('Início, Calendário e Análises preservam largura, foco e alvos de toque',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ for(const width of [360,1280]){
+  const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
+  t.after(()=>page.close());
+  page.setDefaultTimeout(6000);
+  const data=fixture(false);
+
+  data.transactions[0].description='A'.repeat(60);
+  await page.route('**/*',route=>{
+   const url=route.request().url();
+   if(url==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+   if(url==='http://localhost/api/state')return route.fulfill({json:{revision:1,data}});
+   return route.abort();
+  });
+  const $=s=>page.locator(s);
+  await page.goto('http://localhost/');
+  await $('#view[aria-busy=false]').waitFor();
+
+  const fits=async()=>assert.ok(await page.evaluate(()=>
+   document.documentElement.scrollWidth===innerWidth&&[...document.querySelectorAll('#view .record-list')].every(e=>e.scrollWidth<=e.clientWidth)));
+  await $('#view .record-list').first().waitFor();
+  await fits();
+  const nav=width===360?'.bottom-nav ':'#desktopNav ';
+  await $(nav+'[data-page=planning]').click();
+  const day=$('button.planning-day:not(.selected)').first();
+  assert.ok((await day.boundingBox()).width>=44);
+  const selected=await day.getAttribute('data-planning-date');
+  await day.press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.planningDate),selected);
+  assert.ok(await $('.projection-dates').evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=12));
+  await fits();
+  if(width===360)await $(nav+'[data-page=more]').click();
+  await $((width===360?'#view ':nav)+'[data-page=insights]').click();
+  assert.match(await $('.insights-head h2').first().innerText(),/ de [0-9]{4}$/);
+  await $('[data-action=close-month]').click();
+  await $('#closeModal').waitFor();
+  assert.ok((await $('#closeModal').boundingBox()).width>=44);
+  await fits();
  }
 });
