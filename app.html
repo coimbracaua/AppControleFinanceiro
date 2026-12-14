@@ -70,7 +70,7 @@ button,input,select,summary{min-height:44px}button{white-space:normal}.text{min-
 *{scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
 .desktop-nav{display:none}.module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.module-group h2{font-size:15px}.module-links{display:grid;gap:8px}.module-links button{text-align:left;display:flex;justify-content:space-between;align-items:center;background:var(--surface);color:var(--ink);border:1px solid var(--line)}.module-links button:hover{background:var(--mint)}
 .overview-tools{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:0 0 18px}.overview-tools .actions{gap:8px}.dashboard-alert{margin-bottom:18px}.skeleton-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.skeleton{height:125px;border-radius:14px;background:var(--line)}.loading-copy{margin:20px 0}.chart-data{margin-top:18px}.chart-data summary{font-size:13px}.bar-group{min-width:0}.hero{margin-bottom:20px}.kpi-value{font-variant-numeric:tabular-nums}.bottom-nav .nav-symbol{font-size:22px;line-height:1.1}.bottom-nav .quick-add{background:#245c4c;color:#fff}.bottom-nav{background:var(--surface)!important}.toast{z-index:50;background:#193e36;color:#fff}.positive{color:#245c4c}.negative{color:#a83d34}:root[data-theme=dark] .logo{background:#245c4c;color:#e3efb5}
-:root[data-theme=dark] button:not(.text):not(.secondary):not([data-page]):not(.install-control):not(.ui-select){background:#407f5e;color:#fff}
+:root[data-theme=dark] button:not(.text):not(.secondary):not([data-page]):not(.install-control):not(.ui-select):where(:not(.planning-day)){background:#407f5e;color:#fff}
 :root[data-theme=dark] .hero{background:#254c3c}:root[data-theme=dark] .hero h2,:root[data-theme=dark] .hero p{color:#edf5ef}:root[data-theme=dark] .card.emphasis{background:#254c3c}:root[data-theme=dark] .card.emphasis *{color:#edf5ef}
 :root[data-theme=dark] .notice{background:#263f30;border-color:#56714f;color:var(--ink)}:root[data-theme=dark] .notice.error{background:#4c2926;border-color:#8a5149;color:#ffcec5}:root[data-theme=dark] .tag,:root[data-theme=dark] .badge,:root[data-theme=dark] .avatar{background:#294638;color:#c0e4cd}:root[data-theme=dark] .positive,:root[data-theme=dark] .planning-income{color:#a1e3bd}:root[data-theme=dark] .negative,:root[data-theme=dark] .planning-expense{color:#ffb3a8}:root[data-theme=dark] .planning-day{background:var(--surface)}:root[data-theme=dark] .planning-day.selected{background:var(--mint)}:root[data-theme=dark] .chartlabel{color:var(--muted)}
 @media(min-width:1000px){html{scroll-padding-top:calc(var(--header-h,0px) + 8px)}.desktop-nav{z-index:30}.app-header{position:sticky;top:0;z-index:40;background:var(--bg);max-width:none;padding:18px 32px}.desktop-nav{display:block;position:fixed;top:var(--header-h);bottom:0;left:0;width:252px;overflow:auto;padding:18px 16px;background:var(--surface);border-right:1px solid var(--line)}.desktop-nav .nav-group{margin-bottom:18px}.desktop-nav h2{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:0 10px 7px}.desktop-nav button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);padding:9px 12px;margin:2px 0;font-weight:500}.desktop-nav button.active{background:var(--mint);color:var(--green);font-weight:700}nav.bottom-nav{display:none}main{margin-left:252px;max-width:none;padding:0 32px 40px}.toast{bottom:24px}}
@@ -137,8 +137,9 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 #form>.row:first-child h2{min-width:0;overflow-wrap:anywhere}
 #closeModal{flex-shrink:0;min-width:44px;min-height:44px}
 .projection-dates{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
-#view:has(.overview-tools,.planning-controls) .record-list th{white-space:normal}
-#view:has(.overview-tools,.planning-controls) .record-list :is(td:first-child,td:nth-child(5)){white-space:normal;overflow-wrap:anywhere}
+#view:has(.overview-tools,.planning-controls) .record-list th,#results .record-list th{white-space:normal}
+#view:has(.overview-tools,.planning-controls) .record-list :is(td:first-child,td:nth-child(5)),
+#results .record-list :is(td:first-child,td:nth-child(2),td:nth-child(5)){white-space:normal;overflow-wrap:anywhere}
 @media(max-width:400px){
  .planning-calendar:is(.planning-month,.planning-week),.planning-weekdays{margin-inline:-13px;column-gap:1px}
 }
@@ -176,11 +177,14 @@ details[open]>summary>.details-arrow{transform:translateY(-50%) rotate(0)}
  .day-key span::before{content:"";display:inline-block;margin-right:5px;vertical-align:middle}
  .day-key span::before,.day-markers i{width:6px;height:6px;border-radius:50%;background:currentColor}
  .day-markers .planning-reserve{color:var(--muted)}
- #view .record-list table{display:block;white-space:normal;text-align:left}
- #view .record-list thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- #view .record-list tbody{display:grid;gap:12px}
- #view .record-list tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
- #view .record-list td{display:block;padding:0;border:none;min-width:0;overflow-wrap:anywhere;font-size:14px}
+ :is(#view,#sheetPreview) .record-list table{display:block;white-space:normal;text-align:left}
+ :is(#view,#sheetPreview) .record-list thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ :is(#view,#sheetPreview) .record-list tbody{display:grid;gap:12px}
+ :is(#view,#sheetPreview) .record-list tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+ :is(#view,#sheetPreview) .record-list td{display:block;padding:0;border:none;min-width:0;overflow-wrap:anywhere;font-size:14px}
+ #sheetPreview .record-list tr{grid-template-columns:minmax(0,1fr)}
+ #sheetPreview .record-list td{max-width:none;display:grid;grid-template-columns:32% minmax(0,1fr);gap:8px}
+ #sheetPreview .record-list td::before{content:attr(data-heading);font-size:12px;color:var(--muted)}
  #view .record-list td:is(:first-child,:last-child){grid-column:1/-1}
  #view .record-list td:first-child{font-size:16px}
  #view .record-list td:not(:first-child)::before{content:attr(data-heading);display:block;font-size:12px;font-weight:500;color:var(--muted);margin-bottom:4px}
@@ -447,7 +451,7 @@ async function cancelRecurrence(key,source){
 function prepareTables(root){
  root.querySelectorAll('.table-wrap').forEach(el=>{
  const table=el.querySelector('table');
- const records=table?.tHead && !table.caption && el.closest('#view');
+ const records=table?.tHead && !table.caption && el.closest('#view,#sheetPreview');
  if(records){
   el.classList.add('record-list');
   const headers=Array.from(table.tHead.rows[0].cells,th=>th.textContent);
@@ -647,7 +651,8 @@ function refreshSheet(){
   const result=SpreadsheetImport.prepareImport({rows:sheet.rows,mapping,state,defaultAccount:$('#sheetDefaultAccount').value||$('#sheetCustomAccount').value,balances:sheetBalances,skipDuplicates:$('#sheetSkipDuplicates').checked});
   $('#sheetBalances').innerHTML=result.accounts.length?'<h3>Saldo antes dos lançamentos</h3><p class="help">Informe o saldo de cada conta antes do primeiro registro da planilha. Não use o saldo atual se ele já inclui esses lançamentos.</p><div class="formgrid">'+result.accounts.map(a=>'<label class="field">'+esc(a.name)+' (R$)<input type="number" min="0" step="0.01" data-sheet-balance="'+esc(SpreadsheetImport.normalize(a.name))+'" value="'+a.initial/100+'"></label>').join('')+'</div>':'';
   const txs=result.transactions;
-  $('#sheetPreview').innerHTML='<p><strong>'+txs.length+' lançamentos</strong> · '+result.accounts.length+' novas contas · '+result.duplicates+' possíveis duplicados ignorados</p><p class="help">Receitas realizadas: '+money(sum(txs,'income'))+' · Despesas realizadas: '+money(sum(txs,'expense'))+' · Previstos: '+txs.filter(t=>t.status==='planned').length+'. Confira uma amostra antes de importar.</p>'+(txs.length?'<div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Conta</th><th>Tipo</th><th>Situação</th><th>Valor</th></tr></thead><tbody>'+txs.slice(0,5).map(t=>'<tr><td>'+esc(t.date.split('-').reverse().join('/'))+'</td><td>'+esc(t.description)+'</td><td>'+esc(result.data.accounts.find(a=>a.id===t.account).name)+'</td><td>'+types[t.type]+'</td><td>'+statusLabel(t)+'</td><td>'+money(t.amount)+'</td></tr>').join('')+'</tbody></table></div>':'');
+  $('#sheetPreview').innerHTML='<p><strong>'+txs.length+(txs.length===1?' lançamento':' lançamentos')+'</strong> · '+result.accounts.length+(result.accounts.length===1?' nova conta':' novas contas')+' · '+result.duplicates+(result.duplicates===1?' possível duplicado ignorado':' possíveis duplicados ignorados')+'</p><p class="help">Receitas realizadas: '+money(sum(txs,'income'))+' · Despesas realizadas: '+money(sum(txs,'expense'))+' · Previstos: '+txs.filter(t=>t.status==='planned').length+'. Confira uma amostra antes de importar.</p>'+(txs.length?'<div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Conta</th><th>Tipo</th><th>Situação</th><th>Valor</th></tr></thead><tbody>'+txs.slice(0,5).map(t=>'<tr><td>'+esc(t.date.split('-').reverse().join('/'))+'</td><td>'+esc(t.description)+'</td><td>'+esc(result.data.accounts.find(a=>a.id===t.account).name)+'</td><td>'+types[t.type]+'</td><td>'+statusLabel(t)+'</td><td>'+money(t.amount)+'</td></tr>').join('')+'</tbody></table></div>':'');
+  prepareTables($('#sheetPreview'));
   if(result.potentialDuplicates?.length)$('#sheetPreview').innerHTML+='<div class="notice">Há movimentos com mesma conta, data, tipo e valor, mas descrição/categoria diferentes. Confira antes de confirmar; não são descartados automaticamente.<ul>'+result.potentialDuplicates.slice(0,10).map(t=>'<li>'+esc(t.date)+' · '+esc(t.description)+' · '+money(t.amount)+'</li>').join('')+'</ul>Após importar, revise em Conciliação e regras.</div>';
   if(result.financialError)throw Error(result.financialError+' Confira os saldos iniciais e a planilha.');
   if(!txs.length)throw Error('Nenhum lançamento novo para importar.');
