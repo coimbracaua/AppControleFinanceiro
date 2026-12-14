@@ -17,6 +17,7 @@ test('build recusa marcadores de login ausentes ou duplicados',()=>{
 test('estado 401 exibe login ou cadastro na Vercel mesmo se a abertura de load mudar',async()=>{
  const html=withVercelLogin(template.replace('async function load(){','async function load(){\n'));
  assert.match(html,/<body class="locked"><main id="access">/);
+ assert.doesNotMatch(template,/signout-with-chatgpt/);
  assert.doesNotMatch(html,/signin-with-chatgpt|signout-with-chatgpt/);
  const script=html.slice(html.indexOf('async function showLogin()'),html.indexOf('let sheetTables='));
  for(const configured of [true,false]){
@@ -139,4 +140,37 @@ test('Monitor local limita a frequência e não transmite o texto da exceção',
  handlers.unhandledrejection({reason:new Error('segredo')});
  assert.equal(sent.length,2);
  assert.ok(sent.every(e=>e.url==='/api/client-error'&&!/segredo|particular/.test(e.body)));
+});
+
+test('Logout revoga cópias, preserva outras sessões e exige sessão válida para revogar todas',async()=>{
+ const app=fixture(),password='senha longa de teste';
+ const login=async mode=>(await request(app,'auth','POST',{mode,password})).headers['Set-Cookie'].split(';')[0];
+ const valid=async c=>(await request(app,'state','GET',null,c)).statusCode;
+ const a=await login('setup'),b=await login('login');
+ assert.notEqual(a,b);
+ await request(app,'auth','DELETE',null,a);
+ assert.equal(await valid(a),401);
+ assert.equal(await valid(b),200);
+ const all=async cookie=>{
+  const res={setHeader(){},end(){}};
+  await app({method:'DELETE',headers:{host:'local',origin:'https://local',cookie,'x-bolso-logout':'all'}},res,'auth');
+  return res.statusCode;
+ };
+ assert.equal(await all(a),401);
+ const c=await login('login');
+ assert.equal(await all(b),200);
+ assert.equal(await valid(b),401);
+ assert.equal(await valid(c),401);
+});
+test('Sessão expirada e formato legado não autorizam acesso',async()=>{
+ let time=0;
+ const docs=new Map();
+ const app=createApp({read:async k=>docs.get(k),write:async(k,value)=>docs.set(k,{value,etag:'1'}),conflict:()=>false},{setupHost:'finance.vercel.app',now:()=>time});
+ const result=await request(app,'auth','POST',{mode:'setup',password:'senha longa de teste'});
+ const cookie=result.headers['Set-Cookie'].split(';')[0];
+ const {createHmac}=await import('node:crypto');
+ const old='bolso_session=9999999999999.'+createHmac('sha256',docs.get('auth/owner.json').value.key).update('9999999999999').digest('hex');
+ assert.equal((await request(app,'state','GET',null,old)).statusCode,401);
+ time=7*86400000;
+ assert.equal((await request(app,'state','GET',null,cookie)).statusCode,401);
 });

@@ -22,8 +22,6 @@ export function withVercelLogin(html){
  replaceOnce('/* vercel-ready */', "document.body.classList.remove('locked');if($('#loginForm'))$('#title').focus();$('#access').remove();");
  replaceOnce('/* vercel-load-error */', "if($('#accessContent')){$('#accessContent').innerHTML='<p role=\"alert\"></p><button id=\"retryLogin\">Tentar novamente</button>';$('#accessContent p').textContent=e.message===offlineMessage?offlineMessage:'Não foi possível conectar ao Bolso.';$('#retryLogin').onclick=load;return}");
  if(!html.includes('await showLogin()'))throw Error('Login Vercel: chamada ausente');
- replaceOnce('href="/signout-with-chatgpt?return_to=/"','href="#" id="logout"');
- replaceOnce("const b=e.target.closest('button');",`if(e.target.closest('#logout')){e.preventDefault();requestApp('/api/auth',{method:'DELETE'}).then(()=>location.reload()).catch(()=>toast(offlineMessage));return}const b=e.target.closest('button');`);
  return html;
 }
 
