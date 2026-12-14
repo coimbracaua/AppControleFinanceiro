@@ -90,3 +90,11 @@ test('A quinta senha incorreta bloqueia inclusive outra instância com Retry-Aft
  time+=59000;
  assert.equal((await request(instance(),'auth','POST',{password})).statusCode,200);
 });
+
+test('Cabeçalhos de proteção aplicam-se a todas as rotas',async()=>{
+ const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));
+ const headers=Object.fromEntries(config.headers.find(r=>r.source==='/(.*)').headers.map(h=>[h.key,h.value]));
+ assert.equal(headers['Strict-Transport-Security'],'max-age=63072000; includeSubDomains');
+ assert.equal(headers['Referrer-Policy'],'strict-origin-when-cross-origin');
+ assert.equal(headers['Permissions-Policy'],'camera=(), microphone=(), geolocation=(), payment=()');
+});
