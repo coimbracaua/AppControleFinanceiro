@@ -682,3 +682,51 @@ test('Início, Calendário e Análises preservam largura, foco e alvos de toque'
   await fits();
  }
 });
+
+test('Menu lateral sem sobreposição ou rolagem horizontal e recolhido com rolagem vertical',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ const page=await browser.newPage({reducedMotion:'reduce'});
+ t.after(()=>page.close());
+ page.setDefaultTimeout(5000);
+ await page.route('**/*',route=>{
+  const url=route.request().url();
+  if(url==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+  if(url==='http://localhost/api/state')return route.fulfill({json:{revision:1,data:fixture(false)}});
+  return route.abort();
+ });
+ await page.goto('http://localhost/');
+ await page.locator('#view[aria-busy=false]').waitFor();
+ const nav=page.locator('#desktopNav');
+ for(const width of [1000,1024,1100])for(const height of [600,800]){
+  await page.setViewportSize({width,height});
+  for(const collapsed of [false,true]){
+   const toggle=page.locator('#sidebarToggle');
+   if(await toggle.getAttribute('aria-expanded')===String(collapsed))await toggle.click();
+   await nav.evaluate(e=>e.scrollTop=0);
+   const m=await nav.evaluate(e=>{
+    const css=getComputedStyle(e);
+    return {
+     page:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+     menu:e.scrollWidth-e.clientWidth,
+     gap:document.querySelector('#mainContent').getBoundingClientRect().left-e.getBoundingClientRect().right,
+     width:e.offsetWidth,bar:e.offsetWidth-e.clientWidth-parseFloat(css.borderLeftWidth)-parseFloat(css.borderRightWidth),
+     style:css.scrollbarWidth,range:e.scrollHeight-e.clientHeight
+    };
+   });
+   const label=[width,height,collapsed?'recolhido':'aberto'].join('-');
+   assert.equal(m.page,0,label);
+   assert.equal(m.menu,0,label);
+   assert.ok(m.gap>=0,label);
+   if(process.env.BOLSO_UI_SHOTS)await page.screenshot({path:process.env.BOLSO_UI_SHOTS+'/'+label+'.png',animations:'disabled'});
+   if(!collapsed){assert.notEqual(m.style,'none');continue}
+   assert.equal(m.width,76);
+   assert.equal(m.bar,0);
+   assert.equal(m.style,'none');
+   assert.ok(m.range>0,label);
+   await nav.hover();
+   await page.mouse.wheel(0,180);
+   await page.waitForFunction(()=>document.querySelector('#desktopNav').scrollTop>0);
+  }
+ }
+});
