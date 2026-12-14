@@ -17,15 +17,16 @@ function fixture(empty){
  }
  return data;
 }
+const lum=color=>color.match(/\d+/g).slice(0,3).reduce((total,n,i)=>{
+  const v=n/255;
+  return total+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ },.05);
 async function contrast(page,selector,pseudo=null){
  const colors=await page.locator(selector).first().evaluate((el,pseudo)=>{
   const c=getComputedStyle(el,pseudo);
   return [c.color,c.backgroundColor,c.outlineColor,c.borderTopColor,getComputedStyle(el).backgroundColor];
  },pseudo);
- const lum=color=>color.match(/\d+/g).slice(0,3).reduce((total,n,i)=>{
-  const v=n/255;
-  return total+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
- },.05);
+
  return (i,j)=>{const ratio=lum(colors[i])/lum(colors[j]);return +Math.max(ratio,1/ratio).toFixed(2)};
 }
 test('Padrão visual no Chrome',async t=>{
@@ -266,6 +267,10 @@ test('Padrão visual no Chrome',async t=>{
    await key('Enter');
    assert.equal(await $('#sheetDefaultAccount').inputValue(),'Conta teste');
    assert.equal(await $('#sheetColumns .ui-select').count(),8);
+   await $('#sheetPreview .record-list').waitFor();
+   assert.equal(await $('#sheetPreview strong').first().innerText(),'1 lançamento');
+   assert.ok(await $('#sheetPreview .record-list').evaluate(e=>e.scrollWidth<=e.clientWidth));
+   assert.equal(await $('#sheetPreview td[data-heading="Data"]').innerText(),'01/01/2026');
    await key('Escape');
    await go('planning');
    assert.equal(await $('.planning-count').filter({hasText:/^0 lanç/}).count(),0);
@@ -729,4 +734,48 @@ test('Menu lateral sem sobreposição ou rolagem horizontal e recolhido com rola
    await page.waitForFunction(()=>document.querySelector('#desktopNav').scrollTop>0);
   }
  }
+});
+
+test('Contraste do calendário escuro, extrato com transferência e data na conciliação',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ const page=await browser.newPage({viewport:{width:1280,height:800},colorScheme:'dark',reducedMotion:'reduce'});
+ t.after(()=>page.close());
+ page.setDefaultTimeout(6000);
+ const data=fixture(false);
+ data.accounts[0].name='Conta principal';
+ data.accounts.push({id:'b',name:'Conta de destino',initial:0});
+ data.transactions.push(
+  {...data.transactions[1],id:'income',type:'income',description:'Receita'},
+  {...data.transactions[1],id:'transfer',type:'transfer',destinationAccount:'b',description:'Transferência interna'}
+ );
+ await page.route('**/*',route=>{
+  const url=route.request().url();
+  if(url==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+  if(url==='http://localhost/api/state')return route.fulfill({json:{revision:1,data}});
+  return route.abort();
+ });
+ const $=s=>page.locator(s);
+ const go=name=>$('#desktopNav [data-page='+name+']').click();
+ await page.goto('http://localhost/');
+ await $('#view[aria-busy=false]').waitFor();
+ await go('transactions');
+ assert.ok(await $('#results .record-list').evaluate(e=>e.scrollWidth<=e.clientWidth));
+ await go('reconciliation');
+ assert.ok((await $('#view tbody').first().innerText()).includes(date.split('-').reverse().join('/')));
+ await go('planning');
+ const day=$('button[data-planning-date="'+date+'"]');
+ const check=async()=>{
+  for(const selector of ['.planning-count','small.planning-income','small.planning-expense']){
+   const colors=await day.locator(selector).evaluate(el=>[getComputedStyle(el).color,getComputedStyle(el.closest('button')).backgroundColor]);
+   const [a,b]=colors.map(lum);
+   assert.ok(Math.max(a/b,b/a)>=4.5,selector+' '+colors.join(' / '));
+  }
+ };
+ await check();
+ await $('button.planning-day:not(.selected)').first().click();
+ await day.hover();
+ await check();
+ await day.press('Enter');
+ await check();
 });
