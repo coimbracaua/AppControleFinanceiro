@@ -350,9 +350,14 @@ test('Cartões: ciclos, foco e destinos de estorno no Chrome',async t=>{
   assert.equal(await $('[data-invoice-id]>summary>strong:last-child').count(),5);
   assert.equal(await $('.card-metrics').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width===360?1:4);
   await $('[data-delete-purchase=r]').first().click();
+  await page.evaluate(()=>{
+   const dialog=document.querySelector('#confirmDialog');
+   dialog.addEventListener('close',()=>dialog.dataset.closed='yes',{once:true});
+  });
   assert.match(await $('#confirmMessage').innerText(),/Compra r.*120,00.*3 parcelas/);
   await $('#confirmYes').click();
   await $('[data-purchase-id=r]').first().waitFor({state:'detached'});
+  await $('#confirmDialog[data-closed=yes]').waitFor({state:'attached'});
   await page.waitForFunction(()=>document.activeElement.matches('[data-edit-card], [data-invoice-id]>summary'));
   for(const cash of [true,false]){
    await reset();

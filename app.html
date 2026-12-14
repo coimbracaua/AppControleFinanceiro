@@ -303,6 +303,9 @@ function restoreDialogFocus(event){
  if(restoreAgenda){agendaFocus.delete(dialog);restoreAgenda();return}
  const context=cardFocus.get(dialog);
  if(context){cardFocus.delete(dialog);focusCardResult(context);return}
+ // A resposta da exclusão pode chegar antes do evento close da confirmação.
+ if(dialog.id==='confirmDialog'&&opener?.dataset?.deletePurchase&&
+    document.activeElement?.matches?.('[data-edit-card], [data-invoice-id]>summary'))return;
  if(opener?.isConnected){opener.focus();return}
  // Ao salvar, render() pode substituir o botao por outro com a mesma acao.
  const key=Object.keys(opener?.dataset||{})[0];
