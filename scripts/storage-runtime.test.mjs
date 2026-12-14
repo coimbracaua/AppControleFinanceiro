@@ -63,11 +63,12 @@ test('modo manutenção permite leitura/login mas não grava estado financeiro',
  const {blob,docs}=fixture(),env=preview('maint'),host=env.VERCEL_BRANCH_URL;
  const app=createConfiguredHandler({env,blob});const cookie=await setup(app,host);
  await request(app,host,'state','PUT',{data:DATA,revision:0},cookie);
- const before=structuredClone([...docs]);const maintenance=createConfiguredHandler({env:{...env,FINANCE_READ_ONLY:'true'},blob});
+ const unchanged=()=>[...docs].filter(([path])=>!path.endsWith('/auth/sessions.json'));
+ const before=structuredClone(unchanged());const maintenance=createConfiguredHandler({env:{...env,FINANCE_READ_ONLY:'true'},blob});
  assert.equal((await request(maintenance,host,'state','GET',null,cookie)).statusCode,200);
  assert.equal((await request(maintenance,host,'auth','POST',{password:'senha-sintetica-somente-teste'})).statusCode,200);
  assert.equal((await request(maintenance,host,'state','PUT',{data:DATA,revision:1},cookie)).statusCode,503);
- assert.deepEqual([...docs],before);
+ assert.deepEqual(unchanged(),before);
 });
 
 test('runtime Neon usa namespace SQL e não toca finanças Blob nem faz fallback',async()=>{
@@ -84,10 +85,10 @@ test('runtime Neon usa namespace SQL e não toca finanças Blob nem faz fallback
  assert.equal((await request(app,host,'state','PUT',{data:DATA,revision:0},cookie)).statusCode,200);
  assert.equal((await request(app,host,'state','GET',null,cookie)).json.revision,1);
  assert.ok(calls.every(c=>c.params[0]==='preview:neon-a'));
- assert.deepEqual([...docs.keys()],['preview/neon-a/auth/owner.json']);
+ assert.deepEqual([...docs.keys()],['preview/neon-a/auth/owner.json','preview/neon-a/auth/sessions.json']);
  broken=true;const response=await request(app,host,'state','GET',null,cookie);
  assert.equal(response.statusCode,503);assert.ok(!JSON.stringify(response.json).includes('connection detail'));
- assert.deepEqual([...docs.keys()],['preview/neon-a/auth/owner.json']);
+ assert.deepEqual([...docs.keys()],['preview/neon-a/auth/owner.json','preview/neon-a/auth/sessions.json']);
 });
 
 test('API recusa incremento de revisão que perderia precisão',async()=>{
