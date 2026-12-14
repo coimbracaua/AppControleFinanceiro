@@ -545,7 +545,21 @@ const formActions={
  'Retomar assinatura':'Retomar assinatura','Pausar assinatura':'Pausar assinatura','Cancelar assinatura':'Cancelar assinatura',
  'Nova recorrência':'Criar recorrência'
 };
-function openForm(title,fields,fn){if(!ready)return toast('Aguarde o carregamento ou entre na sua conta.');$('#form').reset();$('#cancel').hidden=false;$('#cancel').textContent=title==='Cancelar assinatura'?'Voltar':'Cancelar';$('#save').textContent=formActions[title]||'Salvar alterações';$('#modalTitle').textContent=title;$('#fields').innerHTML=fields;$('#formError').textContent='';formAction=fn;syncConnection();
+document.addEventListener('keydown',event=>{
+ if(!ready||busy||event.repeat||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||
+  event.target.isContentEditable||event.target.closest('input,textarea,select,[role=textbox]')||
+  document.querySelector('dialog[open]')||!matchMedia('(min-width:1000px)').matches)return;
+ const key=event.key.toLowerCase();
+ if(!['n','/','?'].includes(key))return;
+ event.preventDefault();
+ if(key==='n')return transaction();
+ if(key==='/'){page='transactions';render();$('#search').focus();return}
+ openForm('Atalhos de teclado','<div class="wide"><p><kbd>N</kbd> Novo lançamento</p><p><kbd>/</kbd> Buscar lançamentos</p><p><kbd>?</kbd> Mostrar atalhos</p><p><kbd>Esc</kbd> Fechar diálogo</p></div>',async()=>{});
+ $('#save').hidden=true;
+ $('#cancel').textContent='Fechar';
+ $('#cancel').focus();
+});
+function openForm(title,fields,fn){if(!ready)return toast('Aguarde o carregamento ou entre na sua conta.');$('#form').reset();$('#save').hidden=false;$('#cancel').hidden=false;$('#cancel').textContent=title==='Cancelar assinatura'?'Voltar':'Cancelar';$('#save').textContent=formActions[title]||'Salvar alterações';$('#modalTitle').textContent=title;$('#fields').innerHTML=fields;$('#formError').textContent='';formAction=fn;syncConnection();
  const modal=$('#modal');
  $('#fields').scrollTop=0;
  const controls=$('#fields').querySelectorAll?.('input:enabled:not([type=hidden], [readonly]), select:enabled, textarea:enabled:not([readonly])')||[];
