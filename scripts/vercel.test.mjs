@@ -191,3 +191,15 @@ test('Importação preserva cópia anterior, rejeita restauração obsoleta e co
  assert.deepEqual(restored.json.data.accounts,[]);
  assert.equal((await put(4,null,'undo')).statusCode,409);
 });
+
+test('Preparos simultâneos preservam a cópia do resultado efetivamente salvo',async()=>{
+ const {history}=await import('../lib/import-history.js');
+ let doc;
+ const store={read:async()=>doc,write:async(_,value)=>{doc={value}}};
+ const current={revision:2,data:{schemaVersion:2,transactions:[],accounts:[],goals:[]}};
+ const a={...current.data,accounts:[{id:'a',name:'A',initial:0}]};
+ await (await history(store,current)).prepare('save',a);
+ await (await history(store,current)).prepare('save',{...a,accounts:[]});
+ assert.equal((await history(store,{revision:3,data:a})).snapshot.revision,2);
+ assert.equal((await history(store,current)).snapshot,null);
+});
