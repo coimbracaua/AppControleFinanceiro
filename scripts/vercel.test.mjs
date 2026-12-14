@@ -98,3 +98,45 @@ test('Cabeçalhos de proteção aplicam-se a todas as rotas',async()=>{
  assert.equal(headers['Referrer-Policy'],'strict-origin-when-cross-origin');
  assert.equal(headers['Permissions-Policy'],'camera=(), microphone=(), geolocation=(), payment=()');
 });
+
+import {safeLog} from '../lib/error-log.js';
+import clientError from '../api/client-error.js';
+
+test('Log de erros descarta campos sensíveis e nomes arbitrários',()=>{
+ const secret='conteúdo particular';
+ const record=safeLog({route:'auth',status:429,type:'RateLimit',password:secret,senha:secret,token:secret,valor:12345,descricao:secret,body:{secret}});
+ assert.deepEqual(Object.keys(record),['type','route','status','timestamp']);
+ assert.equal(record.route,'/api/auth');
+ assert.ok(!JSON.stringify(safeLog({type:secret,route:secret,status:secret})).includes(secret));
+});
+
+test('Erro do navegador só aceita mensagens pequenas da própria origem e não ecoa conteúdo',async t=>{
+ const log=t.mock.method(console,'error',()=>{});
+ const report=async body=>{
+  const res={setHeader(){},end(v){this.output=v}};
+  await clientError({method:'POST',headers:{origin:'https://local.test',host:'local.test','content-type':'application/json'},body},res);
+  assert.equal(res.output,undefined);
+  return res.statusCode;
+ };
+ assert.equal(await report({message:'a'.repeat(1025)}),413);
+ assert.equal(await report({}),400);
+ assert.equal(await report({name:'TypeError',message:'senha particular',route:'settings',version:'token particular'}),204);
+ assert.equal(log.mock.callCount(),1);
+ assert.ok(!log.mock.calls[0].arguments.join('').includes('particular'));
+});
+
+test('Monitor local limita a frequência e não transmite o texto da exceção',()=>{
+ const html=withVercelLogin(template);
+ const script=html.match(/<script>\(function monitorClient[\s\S]*?<\/script>/)[0].slice(8,-9);
+ let time=0;
+ const handlers={},sent=[];
+ runInNewContext(script,{performance:{now:()=>time},document:{querySelector:()=>null},
+  window:{addEventListener:(k,f)=>{handlers[k]=f}},
+  fetch:async(url,opts)=>sent.push({url,body:opts.body})});
+ handlers.error({error:new TypeError('senha particular')});
+ handlers.unhandledrejection({reason:'segredo'});
+ time=1000;
+ handlers.unhandledrejection({reason:new Error('segredo')});
+ assert.equal(sent.length,2);
+ assert.ok(sent.every(e=>e.url==='/api/client-error'&&!/segredo|particular/.test(e.body)));
+});

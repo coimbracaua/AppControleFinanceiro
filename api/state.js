@@ -1,2 +1,3 @@
 import {handler} from '../lib/vercel-storage.js';
-export default (req,res)=>handler(req,res,'state');
+import {apiHandler} from '../lib/error-log.js';
+export default apiHandler('state',handler);

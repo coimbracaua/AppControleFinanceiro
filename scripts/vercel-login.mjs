@@ -15,7 +15,10 @@ export function withVercelLogin(html){
  const block=html.slice(start,end+endMarker.length);
  replaceOnce('<body>','<body class="locked">'+accessPage);
  replaceOnce('</style>',accessStyle+'</style>');
+ const sha=process.env.VERCEL_GIT_COMMIT_SHA;
+ const version=/^[a-f0-9]{40}$/.test(sha)?sha.slice(0,12):'local';
  replaceOnce(block,showLogin.toString());
+ replaceOnce('</head>','<script>('+monitorClient.toString()+')('+JSON.stringify(version)+')</script></head>');
  replaceOnce('/* vercel-ready */', "document.body.classList.remove('locked');if($('#loginForm'))$('#title').focus();$('#access').remove();");
  replaceOnce('/* vercel-load-error */', "if($('#accessContent')){$('#accessContent').innerHTML='<p role=\"alert\"></p><button id=\"retryLogin\">Tentar novamente</button>';$('#accessContent p').textContent=e.message===offlineMessage?offlineMessage:'Não foi possível conectar ao Bolso.';$('#retryLogin').onclick=load;return}");
  if(!html.includes('await showLogin()'))throw Error('Login Vercel: chamada ausente');
@@ -138,4 +141,21 @@ async function showLogin(){
   }catch(err){error.textContent=err.message===offlineMessage?offlineMessage:'Não foi possível conectar. Tente novamente.'}
   finally{button.disabled=Date.now()<lockedUntil}
  };
+}
+
+function monitorClient(version){
+ let last=-Infinity;
+ function send(error,message){
+  const now=performance.now();
+  if(now-last<1000)return;
+  last=now;
+  const name=['Error','TypeError','SyntaxError','RangeError','ReferenceError'].includes(error?.name)?error.name:'Error';
+  const current=document.body?.classList.contains('locked')?'login':
+   document.querySelector('#desktopNav [aria-current="page"]')?.dataset.page||'overview';
+  const route=['login','overview','transactions','accounts','cards','planning','goals','budgets','subscriptions','debts','wishes','insights','reconciliation','settings','more'].includes(current)?current:'overview';
+  const body=JSON.stringify({name,message:message.slice(0,80),route,version});
+  fetch('/api/client-error',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body}).catch(()=>{});
+ }
+ window.addEventListener('error',event=>send(event.error,'Erro na interface'));
+ window.addEventListener('unhandledrejection',event=>send(event.reason,'Falha assíncrona não tratada'));
 }
