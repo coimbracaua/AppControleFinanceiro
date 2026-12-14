@@ -317,7 +317,7 @@ for(const id of ['modal','spreadsheetDialog','confirmDialog']){
  $('#'+id).addEventListener('close',restoreDialogFocus);
 }
 let confirmationResolve=null;
-function confirmAction(message,action='Confirmar'){if(busy)return Promise.resolve(false);if(confirmationResolve)return Promise.resolve(false);$('#confirmYes').textContent=action;$('#confirmMessage').textContent=message;showDialog($('#confirmDialog'),'#confirmNo');return new Promise(resolve=>{confirmationResolve=resolve})}
+function confirmAction(message,action='Confirmar',cancel='Voltar',conflict=false){if(busy&&!conflict)return Promise.resolve(false);if(confirmationResolve)return Promise.resolve(false);$('#confirmNo').textContent=cancel;$('#confirmYes').textContent=action;$('#confirmMessage').textContent=message;showDialog($('#confirmDialog'),'#confirmNo');return new Promise(resolve=>{confirmationResolve=resolve})}
 function resolveConfirmation(value){if(!confirmationResolve)return;const resolve=confirmationResolve;confirmationResolve=null;$('#confirmDialog').close();resolve(value)}
 $('#confirmYes').onclick=()=>resolveConfirmation(true);$('#confirmNo').onclick=()=>resolveConfirmation(false);$('#confirmDialog').addEventListener('cancel',e=>{e.preventDefault();resolveConfirmation(false)});$('#confirmDialog').addEventListener('close',()=>{if(confirmationResolve){const resolve=confirmationResolve;confirmationResolve=null;resolve(false)}});
 $('#themeControl').onchange=e=>{storePreferences({...uiPreferences,theme:e.target.value});};
@@ -522,7 +522,11 @@ async function requestApp(url,options){
   throw error;
  }
 }
-async function persist(next,message='Salvo. Mais um passo para se organizar.',operation){next=FinanceDomain.normalizeState(next);FinanceDomain.validate(next);if(!ready)throw Error('Aguarde o carregamento dos dados.');if(busy)throw Error('Aguarde o salvamento em andamento.');busy=true;$('#view').setAttribute?.('aria-busy','true');try{const r=await requestApp('/api/state',{method:'PUT',headers:{'Content-Type':'application/json',...(operation?{'X-Bolso-Import':operation}:{})},body:operation==='undo'?JSON.stringify({revision}):FinanceDomain.statePayload(next,revision)}),v=await r.json();if(!r.ok)throw Error(v.error||'Não foi possível salvar.');state=operation==='undo'?v.data:next;importSnapshot=v.importSnapshot||null;migrationPending=false;revision=v.revision;render();toast(message)}finally{busy=false;$('#view').setAttribute?.('aria-busy','false')}}
+async function persist(next,message='Salvo. Mais um passo para se organizar.',operation){next=FinanceDomain.normalizeState(next);FinanceDomain.validate(next);if(!ready)throw Error('Aguarde o carregamento dos dados.');if(busy)throw Error('Aguarde o salvamento em andamento.');busy=true;$('#view').setAttribute?.('aria-busy','true');try{const r=await requestApp('/api/state',{method:'PUT',headers:{'Content-Type':'application/json',...(operation?{'X-Bolso-Import':operation}:{})},body:operation==='undo'?JSON.stringify({revision}):FinanceDomain.statePayload(next,revision)}),v=await r.json();if(r.status===409){
+ if(await confirmAction('Os dados mudaram em outro lugar. Recarregar para ver a versão atual?','Recarregar','Cancelar',true))location.reload();
+ throw Error('Alterações não salvas. Recarregue antes de continuar.');
+}
+if(!r.ok)throw Error(v.error||'Não foi possível salvar.');state=operation==='undo'?v.data:next;importSnapshot=v.importSnapshot||null;migrationPending=false;revision=v.revision;render();toast(message)}finally{busy=false;$('#view').setAttribute?.('aria-busy','false')}}
 function field(label,name,type='text',value='',extra=''){return '<label class="field '+(type==='text'?'wide':'')+'">'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+' required></label>'}
 function select(label,name,options,value){return '<label class="field wide">'+label+'<select name="'+name+'">'+options.map(([v,l])=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(l)+'</option>').join('')+'</select></label>'}
 function cents(v){const n=Number(v);if(!Number.isFinite(n)||n<0||!Number.isSafeInteger(Math.round(n*100))||Math.round(n*100)>1e12||Math.abs(n*100-Math.round(n*100))>.00001)throw Error('Use um valor com até duas casas decimais.');return Math.round(n*100)}
