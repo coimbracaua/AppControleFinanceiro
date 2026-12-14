@@ -112,7 +112,9 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 @media(min-width:1000px){
 .desktop-nav{width:252px;padding:14px 12px;transition:width 300ms ease-in-out,padding 300ms ease-in-out}
 .desktop-nav+#mainContent{margin-left:252px;transition:margin-left 300ms ease-in-out}
-.desktop-nav.collapsed{width:76px;padding-inline:6px}.desktop-nav.collapsed+#mainContent{margin-left:76px}
+.desktop-nav.collapsed{width:76px;padding-inline:6px;scrollbar-width:none}
+.desktop-nav.collapsed::-webkit-scrollbar{display:none}
+.desktop-nav.collapsed+#mainContent{margin-left:76px}
 .desktop-nav button{display:flex;align-items:center;gap:10px;min-height:44px;overflow:hidden;white-space:nowrap;padding-inline:10px;font-size:14px}
 .desktop-nav button svg{flex:none}
 .desktop-nav button:hover{background:var(--mint);color:var(--green)}
