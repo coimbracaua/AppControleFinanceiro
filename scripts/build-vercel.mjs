@@ -19,6 +19,8 @@ if(existsSync('downloads/release.json')){
  html=html.replace('<div id="installInstructions"','<div id="apkDownload" style="margin-top:18px"><a href="/downloads/'+release.file+'" download style="display:inline-block;background:var(--green);color:white;padding:12px 18px;border-radius:9px;text-decoration:none;font-weight:600">Baixar APK Android</a><p style="font-size:12px;margin-top:8px">Android 8 ou superior. Abra o arquivo baixado para instalar e use sua senha do Bolso.</p></div><div id="installInstructions"');
 }
 await writeFile('public/index.html',html);
+import {checkSize} from './build-size.mjs';
+await checkSize('public/index.html');
 console.log('Vercel: interface gerada em public/index.html.');
 
 await mkdir('public/.well-known',{recursive:true});

@@ -8,4 +8,6 @@ const html=await withSpreadsheet(await readFile('app.html','utf8'));
 await build({entryPoints:['worker/index.js'],bundle:true,platform:'neutral',format:'esm',target:'es2022',outfile:'dist/server/index.js',define:{HTML:JSON.stringify(html)}});
 await copyFile('.openai/hosting.json','dist/.openai/hosting.json');
 await copyFile('drizzle/0000_finances.sql','dist/drizzle/0000_finances.sql');
+import {checkSize} from './build-size.mjs';
+await checkSize('dist/server/index.js');
 console.log('Build concluído.');
