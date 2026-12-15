@@ -227,3 +227,49 @@ test('Chrome e API local: bloqueio, login e revogação da cópia da sessão nos
   await page.close();
  }
 });
+
+test('Instalação aguarda login, preserva o foco e aponta para o domínio principal',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ await import('./build-vercel.mjs');
+ const html=await readFile('public/index.html','utf8');
+ const install=await readFile('pwa/install.js','utf8');
+ const origin='http://localhost',canonical='https://appfinanceiro-rust-six.vercel.app/?install=1';
+ assert.ok(html.includes('href="'+canonical+'"'));
+ for(const width of [360,1280])for(const alternate of [false,true]){
+  const page=await browser.newPage({viewport:{width,height:800},hasTouch:width===360,serviceWorkers:'block'});
+  page.setDefaultTimeout(6000);
+  let signed=false;
+  await routeLocal(page,origin,route=>{
+   const req=route.request(),path=new URL(req.url()).pathname;
+   if(path==='/')return route.fulfill({contentType:'text/html;charset=utf-8',
+    body:alternate?html:html.replace(canonical,origin+'/?install=1')});
+   if(path.startsWith('/install-'))return route.fulfill({contentType:'application/javascript',body:install});
+   if(path==='/api/auth'){
+    if(req.method()==='POST')signed=true;
+    return route.fulfill({json:{configured:true,ok:true}});
+   }
+   if(path==='/api/state')return signed?route.fulfill({json:{revision:0,data:{schemaVersion:2,accounts:[],transactions:[],goals:[]}}}):route.fulfill({status:401,json:{}});
+   return route.fulfill({status:204});
+  });
+  await page.goto(origin+'/?install=1&source=test');
+  await page.waitForSelector('#password');
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  await page.fill('#password',randomUUID());
+  await page.click('#loginButton');
+  await page.waitForSelector('#installDialog[open]');
+  assert.equal(page.url(),origin+'/?source=test');
+  assert.equal(await page.isVisible('#canonicalInstall'),alternate);
+  assert.equal(await page.isVisible('#installInstructions'),!alternate);
+  if(alternate)assert.equal(await page.getAttribute('#canonicalInstall','href'),canonical);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#installDialog',{state:'hidden'});
+  await page.reload();
+  await page.waitForSelector('body:not(.locked)');
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  await page.goto(origin+'/?install=1');
+  await page.waitForSelector('#installDialog[open]');
+  await page.click('#closeInstall');
+  await page.close();
+ }
+});

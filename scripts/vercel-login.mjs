@@ -19,7 +19,7 @@ export function withVercelLogin(html){
  const version=/^[a-f0-9]{40}$/.test(sha)?sha.slice(0,12):'local';
  replaceOnce(block,showLogin.toString());
  replaceOnce('</head>','<script>('+monitorClient.toString()+')('+JSON.stringify(version)+')</script></head>');
- replaceOnce('/* vercel-ready */', "document.body.classList.remove('locked');if($('#loginForm'))$('#title').focus();$('#access').remove();");
+ replaceOnce('/* vercel-ready */', "document.body.classList.remove('locked');if($('#loginForm'))$('#title').focus();$('#access').remove();document.dispatchEvent(new Event('bolso:ready'));");
  replaceOnce('/* vercel-load-error */', "if($('#accessContent')){$('#accessContent').innerHTML='<p role=\"alert\"></p><button id=\"retryLogin\">Tentar novamente</button>';$('#accessContent p').textContent=e.message===offlineMessage?offlineMessage:'Não foi possível conectar ao Bolso.';$('#retryLogin').onclick=load;return}");
  if(!html.includes('await showLogin()'))throw Error('Login Vercel: chamada ausente');
  return html;

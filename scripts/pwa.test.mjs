@@ -12,3 +12,14 @@ test('API, POST e outras origens não são interceptados',async()=>{const f=awai
 test('navegação online é encaminhada sem cachear páginas autenticadas',async()=>{const f=await fixture();let response;f.events.fetch({request:{url:'https://bolso.test/',method:'GET',mode:'navigate'},respondWith:p=>response=p});await response;assert.equal(f.requests.length,1);assert.equal(f.data.size,0)});
 test('navegação offline recebe aviso e mantém cache de outros apps',async()=>{const handlers={},offline=new Response('Sem conexão');runInNewContext(await readFile('pwa/sw.js','utf8'),{self:{location:{origin:'https://bolso.test'},addEventListener:(k,fn)=>handlers[k]=fn},URL,Response,fetch:()=>Promise.reject(Error('offline')),caches:{open:async()=>({match:async path=>{assert.equal(path,'/offline.html');return offline}})}});let response;handlers.fetch({request:{url:'https://bolso.test/',method:'GET',mode:'navigate'},respondWith:p=>response=p});assert.equal(await(await response).text(),'Sem conexão');const f=await fixture();let done;f.events.activate({waitUntil:p=>done=p});await done;assert.deepEqual(f.deleted,['bolso-pwa-antigo'])});
 test('diagnóstico consulta somente os arquivos públicos sem cookies e detecta bloqueio',async()=>{const {checkInstallation}=await import('../lib/pwa-diagnostics.js');const requested=[];const report=await checkInstallation(async(url,options)=>{requested.push({url,options});if(url.includes('coimbracaua.vercel.app'))return new Response('',{status:401});const contentType=url.endsWith('webmanifest')?'application/manifest+json':url.endsWith('.png')?'image/png':url.endsWith('.js')?'application/javascript':'text/html';return new Response('static',{headers:{'content-type':contentType}})});assert.equal(report.results[0].installable,true);assert.equal(report.results[1].installable,false);assert.ok(requested.every(r=>r.options.credentials==='omit'&&r.options.redirect==='manual'));assert.ok(requested.every(r=>!r.url.includes('/api/')))});
+
+test('Diagnóstico distingue proteção da Vercel de redirecionamentos comuns',async()=>{
+ const {checkInstallation,INSTALL_ORIGINS}=await import('../lib/pwa-diagnostics.js');
+ for(const [location,status] of [['https://vercel.com/sso-api?next=privado','protected'],['https://example.com/sso-api','unavailable']]){
+  const report=await checkInstallation(async()=>new Response(null,{status:302,headers:{location}}));
+  assert.equal(report.installUrl,INSTALL_ORIGINS[0]+'/?install=1');
+  assert.equal(report.results[1].status,status);
+  assert.equal(report.results[1].installable,false);
+  assert.ok(!JSON.stringify(report).includes('privado'));
+ }
+});
