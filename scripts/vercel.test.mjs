@@ -17,7 +17,7 @@ test('build recusa marcadores de login ausentes ou duplicados',()=>{
 test('estado 401 exibe login ou cadastro na Vercel mesmo se a abertura de load mudar',async()=>{
  const html=withVercelLogin(template.replace('async function load(){','async function load(){\n'));
  assert.match(html,/<body class="locked"><main id="access">/);
- assert.doesNotMatch(template,/signout-with-chatgpt/);
+ assert.doesNotMatch(template,/signin-with-chatgpt|signout-with-chatgpt/);
  assert.doesNotMatch(html,/signin-with-chatgpt|signout-with-chatgpt/);
  const script=html.slice(html.indexOf('async function showLogin()'),html.indexOf('let sheetTables='));
  for(const configured of [true,false]){
