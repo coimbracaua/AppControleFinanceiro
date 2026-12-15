@@ -160,3 +160,70 @@ test('Login aguarda Retry-After na quinta falha no celular e desktop',async t=>{
   await page.close();
  }
 });
+
+import {createApp} from '../lib/vercel-core.js';
+import {randomUUID} from 'node:crypto';
+
+test('Chrome e API local: bloqueio, login e revogação da cópia da sessão nos dois temas',async t=>{
+ const browser=await openChrome(t);
+ if(!browser)return;
+ await import('./build-vercel.mjs');
+ const html=await readFile('public/index.html','utf8');
+ const host='bolso.test',origin='https://'+host;
+ for(const width of [360,1280])for(const colorScheme of ['light','dark']){
+  const page=await browser.newPage({viewport:{width,height:800},colorScheme,serviceWorkers:'block'});
+  page.setDefaultTimeout(8000);
+  await page.clock.install();
+  const docs=new Map(),password=randomUUID();
+  let now=Date.now();
+  const app=createApp({
+   read:async key=>docs.get(key),
+   write:async(key,value)=>docs.set(key,{value,etag:randomUUID()}),
+   conflict:()=>false
+  },{setupHost:host,now:()=>now});
+  async function api(route,method,body,headers={}){
+   const res={headers:{},setHeader(k,v){this.headers[k]=v},end(data){this.body=data}};
+   await app({method,body,headers:{host,origin,...headers}},res,route);
+   return {status:res.statusCode,headers:res.headers,body:res.body};
+  }
+  const shot=async name=>{
+   if(process.env.BOLSO_AUTH_SHOTS)await page.screenshot({
+    path:process.env.BOLSO_AUTH_SHOTS+'/'+width+'-'+colorScheme+'-'+name+'.png',
+    mask:[page.locator('#password')]
+   });
+  };
+  assert.equal((await api('auth','POST',{mode:'setup',password})).status,200);
+  await page.route('**/*',async route=>{
+   const req=route.request(),path=new URL(req.url()).pathname;
+   if(path==='/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
+   if(!['/api/auth','/api/state'].includes(path))return route.fulfill({status:204});
+   return route.fulfill(await api(path.slice(5),req.method(),req.postData(),await req.allHeaders()));
+  });
+  await page.goto(origin);
+  await page.fill('#password',randomUUID());
+  for(let i=1;i<=5;i++){
+   const result=page.waitForResponse(r=>r.url()===origin+'/api/auth'&&r.request().method()==='POST');
+   await page.click('#loginButton');
+   assert.equal((await result).status(),i===5?429:401);
+  }
+  await page.getByText('Muitas tentativas. Tente de novo em 1 minuto.').waitFor();
+  assert.ok(await page.isDisabled('#loginButton'));
+  await shot('bloqueio');
+  now+=61000;
+  await page.clock.fastForward(61000);
+  await page.fill('#password',password);
+  await page.click('#loginButton');
+  await page.waitForSelector('#view[aria-busy=false]');
+  const session=(await page.context().cookies(origin)).find(c=>c.name==='bolso_session');
+  assert.ok(session?.httpOnly&&session.secure&&session.sameSite==='Strict');
+  const copy={cookie:'bolso_session='+session.value};
+  assert.equal((await api('state','GET',null,copy)).status,200);
+  if(width===360)await page.click('.bottom-nav [data-page=more]');
+  await page.click((width===360?'#view':'#desktopNav')+' [data-page=settings]');
+  await page.click('#logout');
+  await page.waitForSelector('#password');
+  assert.equal((await api('state','GET',null,copy)).status,401);
+  await shot('saida');
+  await page.close();
+ }
+});
