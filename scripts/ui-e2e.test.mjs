@@ -1,19 +1,19 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {openChrome} from './test-chrome.mjs';
+import {openChrome,routeLocal} from './test-chrome.mjs';
 import {withSpreadsheet} from './build-spreadsheet.mjs';
 
 test('Chrome: formulário, confirmação e conexão em 360px',async t=>{
  const browser=await openChrome(t);
  if(!browser)return;
  const html=await withSpreadsheet(await readFile(new URL('../app.html',import.meta.url),'utf8'));
- const page=await browser.newPage({viewport:{width:360,height:800},colorScheme:'dark'});
+ const page=await browser.newPage({serviceWorkers:'block',viewport:{width:360,height:800},colorScheme:'dark'});
  page.setDefaultTimeout(5000);
  const data={schemaVersion:2,accounts:[{id:'a',name:'Conta teste',initial:50000}],goals:[],
   transactions:[{id:'t',description:'Mercado',type:'expense',category:'Outros',amount:12050,
    account:'a',goal:null,status:'planned',realizedDate:null,date:new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})}]};
- await page.route('**/*',route=>{
+ await routeLocal(page,'http://localhost',route=>{
   const url=route.request().url();
   if(url==='http://localhost/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
   if(url==='http://localhost/api/state'&&route.request().method()==='GET')return route.fulfill({json:{data,revision:1}});

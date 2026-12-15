@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {openChrome} from './test-chrome.mjs';
+import {openChrome,routeLocal} from './test-chrome.mjs';
 import {withSpreadsheet} from './build-spreadsheet.mjs';
 
 const html=await withSpreadsheet(await readFile(new URL('../app.html',import.meta.url),'utf8'));
@@ -35,13 +35,13 @@ test('Padrão visual no Chrome',async t=>{
  for(const width of [360,1280])for(const colorScheme of ['light','dark']){
   await t.test(width+' '+colorScheme,async t=>{
    const mobile=width===360;
-   const page=await browser.newPage({viewport:{width,height:mobile?800:900},colorScheme,reducedMotion:'reduce'});
+   const page=await browser.newPage({serviceWorkers:'block',viewport:{width,height:mobile?800:900},colorScheme,reducedMotion:'reduce'});
    t.after(()=>page.close());
    page.setDefaultTimeout(4000);
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    let empty=false;
-   await page.route('**/*',route=>{
+   await routeLocal(page,'http://localhost',route=>{
     const url=route.request().url();
     if(url==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
     if(url==='http://localhost/api/state')return route.fulfill({json:{revision:1,data:fixture(empty)}});
@@ -326,11 +326,11 @@ test('Cartões: ciclos, foco e destinos de estorno no Chrome',async t=>{
   if(id==='p')base=cards.payInvoice(base,base.transactions[0].id,'2026-11-06',options);
  }
  for(const width of [360,1366]){
-  const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
+  const page=await browser.newPage({serviceWorkers:'block',viewport:{width,height:800},reducedMotion:'reduce'});
   await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
   page.setDefaultTimeout(4000);
   let data;
-  await page.route('**/*',r=>{
+  await routeLocal(page,'http://localhost',r=>{
    const req=r.request();
    if(req.url()==='http://localhost/')return r.fulfill({body:html,contentType:'text/html;charset=utf-8'});
    if(req.url()!=='http://localhost/api/state')return r.abort();
@@ -400,14 +400,14 @@ test('Agendas: foco por registro, históricos e confirmações',async t=>{
  base=D.saveDebt(base,{...common,id:'d',name:'Notebook',creditor:'Loja',originalAmount:120000,charges:10000},options);
  base=R.createSeries(base,{...common,id:'r',description:'Aluguel',amount:120000,type:'expense',frequency:'monthly'},options);
  for(const width of [360,1280])for(const colorScheme of ['light','dark']){
-  const context=await browser.newContext({viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
+  const context=await browser.newContext({serviceWorkers:'block',viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
   const page=await context.newPage();
   await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
   page.setDefaultTimeout(10000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   let data=structuredClone(base);
-  await page.route('**/*',r=>{
+  await routeLocal(page,'http://localhost',r=>{
    const req=r.request();
    if(req.url()==='http://localhost/')return r.fulfill({body:html,contentType:'text/html;charset=utf-8'});
    if(req.url()!=='http://localhost/api/state')return r.abort();
@@ -490,11 +490,11 @@ test('Menu: tooltip respeita foco visível e sai após clique do mouse',async t=
  if(!browser)return;
  for(const width of [360,1280])for(const colorScheme of ['light','dark']){
   const mobile=width===360;
-  const context=await browser.newContext({viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
+  const context=await browser.newContext({serviceWorkers:'block',viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
   try{
    const page=await context.newPage();
    await page.clock.install();
-   await page.route('**/*',r=>{
+   await routeLocal(page,'http://localhost',r=>{
     const url=r.request().url();
     if(url==='http://localhost/')return r.fulfill({body:html,contentType:'text/html;charset=utf-8'});
     if(url==='http://localhost/api/state')return r.fulfill({json:{revision:1,data:fixture(false)}});
@@ -549,11 +549,11 @@ test('Planejamento: contraste, limites, simulação em um clique e foco após ex
  }
  base=saveWish(base,{id:'w',name:'Passagens',category:'Compras',amount:180000,priority:'high',deadline:'2027-02-28',goal:'g'},options);
  for(const width of [360,1280])for(const colorScheme of ['light','dark']){
-  const page=await browser.newPage({viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
+  const page=await browser.newPage({serviceWorkers:'block',viewport:{width,height:800},colorScheme,reducedMotion:'reduce'});
   await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
   page.setDefaultTimeout(10000);
   let data=structuredClone(base),writes=0;
-  await page.route('**/*',r=>{
+  await routeLocal(page,'http://localhost',r=>{
    const req=r.request();
    if(req.url()==='http://localhost/')return r.fulfill({body:html,contentType:'text/html;charset=utf-8'});
    if(req.url()!=='http://localhost/api/state')return r.abort();
@@ -608,13 +608,13 @@ test('Extrato filtrado, destinos de transferência e foco após excluir',async t
  const browser=await openChrome(t);
  if(!browser)return;
  for(const width of [360,1280]){
-  const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
+  const page=await browser.newPage({serviceWorkers:'block',viewport:{width,height:800},reducedMotion:'reduce'});
   t.after(()=>page.close());
   page.setDefaultTimeout(6000);
   const data=fixture(false);
   data.accounts.push({id:'b',name:'Carteira',initial:0});
   data.transactions.push({...data.transactions[1],id:'pix',description:'Entre contas',type:'transfer',destinationAccount:'b'});
-  await page.route('**/*',route=>{
+  await routeLocal(page,'http://localhost',route=>{
    const url=route.request().url();
    if(url==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
    if(url==='http://localhost/api/state')return route.fulfill({json:{revision:1,data}});
@@ -655,13 +655,13 @@ test('Início, Calendário e Análises preservam largura, foco e alvos de toque'
  const browser=await openChrome(t);
  if(!browser)return;
  for(const width of [360,1280]){
-  const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
+  const page=await browser.newPage({serviceWorkers:'block',viewport:{width,height:800},reducedMotion:'reduce'});
   t.after(()=>page.close());
   page.setDefaultTimeout(6000);
   const data=fixture(false);
 
   data.transactions[0].description='A'.repeat(60);
-  await page.route('**/*',route=>{
+  await routeLocal(page,'http://localhost',route=>{
    const url=route.request().url();
    if(url==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
    if(url==='http://localhost/api/state')return route.fulfill({json:{revision:1,data}});
@@ -697,10 +697,10 @@ test('Início, Calendário e Análises preservam largura, foco e alvos de toque'
 test('Menu lateral sem sobreposição ou rolagem horizontal e recolhido com rolagem vertical',async t=>{
  const browser=await openChrome(t);
  if(!browser)return;
- const page=await browser.newPage({reducedMotion:'reduce'});
+ const page=await browser.newPage({serviceWorkers:'block',reducedMotion:'reduce'});
  t.after(()=>page.close());
  page.setDefaultTimeout(5000);
- await page.route('**/*',route=>{
+ await routeLocal(page,'http://localhost',route=>{
   const url=route.request().url();
   if(url==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
   if(url==='http://localhost/api/state')return route.fulfill({json:{revision:1,data:fixture(false)}});
@@ -745,7 +745,7 @@ test('Menu lateral sem sobreposição ou rolagem horizontal e recolhido com rola
 test('Contraste do calendário escuro, extrato com transferência e data na conciliação',async t=>{
  const browser=await openChrome(t);
  if(!browser)return;
- const page=await browser.newPage({viewport:{width:1280,height:800},colorScheme:'dark',reducedMotion:'reduce'});
+ const page=await browser.newPage({serviceWorkers:'block',viewport:{width:1280,height:800},colorScheme:'dark',reducedMotion:'reduce'});
  t.after(()=>page.close());
  page.setDefaultTimeout(6000);
  const data=fixture(false);
@@ -755,7 +755,7 @@ test('Contraste do calendário escuro, extrato com transferência e data na conc
   {...data.transactions[1],id:'income',type:'income',description:'Receita'},
   {...data.transactions[1],id:'transfer',type:'transfer',destinationAccount:'b',description:'Transferência interna'}
  );
- await page.route('**/*',route=>{
+ await routeLocal(page,'http://localhost',route=>{
   const url=route.request().url();
   if(url==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
   if(url==='http://localhost/api/state')return route.fulfill({json:{revision:1,data}});

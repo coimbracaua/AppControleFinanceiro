@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {once} from 'node:events';
-import {openChrome} from './test-chrome.mjs';
+import {openChrome,routeLocal} from './test-chrome.mjs';
 
 test('Chrome: cadastro, acesso recusado e recuperação de falha no login da Vercel',async t=>{
  const browser=await openChrome(t);
@@ -28,7 +28,7 @@ test('Chrome: cadastro, acesso recusado e recuperação de falha no login da Ver
  page.setDefaultTimeout(6000);
  let configured=false,authorized=false,failure='',attempts=0;
  const password='x'.repeat(12);
- await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+ await routeLocal(page,origin,route=>route.continue());
  await page.route(origin+'/api/auth',route=>{
   if(route.request().method()==='GET')return route.fulfill({json:{configured}});
   attempts++;
@@ -136,7 +136,7 @@ test('Login aguarda Retry-After na quinta falha no celular e desktop',async t=>{
   await page.clock.install();
   page.setDefaultTimeout(6000);
   let failures=0;
-  await page.route('**/*',route=>{
+  await routeLocal(page,'http://localhost',route=>{
    const req=route.request(),path=new URL(req.url()).pathname;
    if(path==='/')return route.fulfill({contentType:'text/html;charset=utf-8',body:html});
    if(path==='/api/state')return route.fulfill({status:401,json:{}});
@@ -169,7 +169,7 @@ test('Chrome e API local: bloqueio, login e revogação da cópia da sessão nos
  if(!browser)return;
  await import('./build-vercel.mjs');
  const html=await readFile('public/index.html','utf8');
- const host='bolso.test',origin='https://'+host;
+ const host='localhost',origin='https://'+host;
  for(const width of [360,1280])for(const colorScheme of ['light','dark']){
   const page=await browser.newPage({viewport:{width,height:800},colorScheme,serviceWorkers:'block'});
   page.setDefaultTimeout(8000);
@@ -193,7 +193,7 @@ test('Chrome e API local: bloqueio, login e revogação da cópia da sessão nos
    });
   };
   assert.equal((await api('auth','POST',{mode:'setup',password})).status,200);
-  await page.route('**/*',async route=>{
+  await routeLocal(page,origin,async route=>{
    const req=route.request(),path=new URL(req.url()).pathname;
    if(path==='/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
    if(!['/api/auth','/api/state'].includes(path))return route.fulfill({status:204});

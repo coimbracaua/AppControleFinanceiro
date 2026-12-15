@@ -6,7 +6,7 @@ import {validate} from '../lib/finance-domain.js';
 import {createSubscription} from '../lib/finance-subscriptions.js';
 import {withSpreadsheet} from './build-spreadsheet.mjs';
 import {withVercelLogin} from './vercel-login.mjs';
-import {openChrome} from './test-chrome.mjs';
+import {openChrome,routeLocal} from './test-chrome.mjs';
 
 const asOf='2026-12-14';
 const db=new DatabaseSync(':memory:');
@@ -26,7 +26,8 @@ for(const n of [100,200]){
  db.prepare('INSERT INTO states VALUES (?,?)').run(n,JSON.stringify({revision:1,data:state}));
 }
 const html=await withSpreadsheet(withVercelLogin(await readFile(new URL('../app.html',import.meta.url),'utf8')));
-const browser=await openChrome({after(){},skip(reason){throw Error(reason)}});
+let closeBrowser;
+const browser=await openChrome({after(fn){closeBrowser=fn},skip(reason){throw Error(reason)}});
 try{
  for(const n of [100,200]){
   const page=await browser.newPage({viewport:{width:1280,height:800},serviceWorkers:'block',reducedMotion:'reduce'});
@@ -35,7 +36,7 @@ try{
    await page.clock.setFixedTime(new Date('2026-12-14T15:00:00Z'));
    const errors=[];
    page.on('pageerror',err=>errors.push(err.message));
-   await page.route('**/*',route=>{
+   await routeLocal(page,'http://localhost',route=>{
     const req=route.request();
     if(req.method()!=='GET')return route.abort();
     if(req.url()==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
@@ -71,4 +72,4 @@ try{
    console.log('Chrome 1280x800, ms',metrics);
   }finally{await page.close()}
  }
-}finally{db.close();await browser.close()}
+}finally{db.close();await closeBrowser()}

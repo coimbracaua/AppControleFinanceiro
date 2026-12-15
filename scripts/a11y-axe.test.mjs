@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
-import {openChrome} from './test-chrome.mjs';
+import {openChrome,routeLocal} from './test-chrome.mjs';
 import {withSpreadsheet} from './build-spreadsheet.mjs';
 import {withVercelLogin} from './vercel-login.mjs';
 import {createSubscription} from '../lib/finance-subscriptions.js';
@@ -15,12 +15,12 @@ test('Acessibilidade com axe no Chrome',async t=>{
   {id:'s',name:'Exemplo',account:'a',category:'Outros',startDate:'2026-12-01',count:3,amount:1000,frequency:'monthly'},{asOf:'2026-12-14'});
  const issues=[];
  for(const width of [360,1280]){
-  const page=await browser.newPage({viewport:{width,height:800},colorScheme:width===360?'light':'dark',reducedMotion:'reduce'});
+  const page=await browser.newPage({serviceWorkers:'block',viewport:{width,height:800},colorScheme:width===360?'light':'dark',reducedMotion:'reduce'});
   await page.clock.setFixedTime(new Date('2026-12-14T15:00:00Z'));
   page.setDefaultTimeout(6000);
   await page.addInitScript({path:createRequire(import.meta.url).resolve('axe-core/axe.min.js')});
   let logged=false;
-  await page.route('**/*',route=>{
+  await routeLocal(page,'http://localhost',route=>{
    const path=new URL(route.request().url()).pathname;
    if(path==='/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
    if(path==='/api/auth')return route.fulfill({json:{configured:true}});
