@@ -122,8 +122,10 @@ test('Erro do navegador só aceita mensagens pequenas da própria origem e não 
  assert.equal(await report({message:'a'.repeat(1025)}),413);
  assert.equal(await report({}),400);
  assert.equal(await report({name:'TypeError',message:'senha particular',route:'settings',version:'token particular'}),204);
- assert.equal(log.mock.callCount(),1);
- assert.ok(!log.mock.calls[0].arguments.join('').includes('particular'));
+ const records=log.mock.calls.map(call=>JSON.parse(call.arguments[0]));
+ assert.deepEqual(records.map(r=>r.status),[413,400,204]);
+ assert.ok(records.every(r=>r.route==='/api/client-error'));
+ assert.ok(!JSON.stringify(records).includes('particular'));
 });
 
 test('Monitor local limita a frequência e não transmite o texto da exceção',()=>{

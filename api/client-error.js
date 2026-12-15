@@ -3,7 +3,11 @@ import {apiHandler,logError,safeLog} from '../lib/error-log.js';
 const limit=1024;
 export default apiHandler('client-error',async(req,res)=>{
  res.setHeader('Cache-Control','no-store');
- const finish=status=>{res.statusCode=status;res.end()};
+ const finish=status=>{
+  if(status>=400)logError({type:'RequestError',route:'client-error',status});
+  res.statusCode=status;
+  res.end();
+ };
  if(req.method!=='POST')return finish(405);
  if(req.headers.origin!=='https://'+req.headers.host)return finish(403);
  if(req.headers['content-type']?.split(';')[0].trim()!=='application/json')return finish(415);
