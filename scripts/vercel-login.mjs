@@ -47,6 +47,7 @@ const accessStyle=`
 #members{width:min(94vw,540px);padding:24px;max-height:88dvh;overflow:auto;overflow-wrap:anywhere;color:var(--ink);background:var(--surface)}
 #members section,#members form{display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--line)}
 #members input,#loginForm>input{display:block;width:100%;min-width:0;margin:6px 0 10px;padding:12px;border:1px solid var(--muted);border-radius:10px;color:var(--ink);background:var(--surface)}
+#members input[type=checkbox]{display:inline-block;width:20px;height:20px;vertical-align:middle;margin:0 8px 0 0;padding:0}
 #members button{white-space:normal;height:auto;min-height:44px}
 body.locked{margin:0;padding:0;background:var(--mint)}
 body.locked>:not(#access){display:none!important}
@@ -108,7 +109,7 @@ async function showLogin(){
    <span id="loginError" role="alert"></span>
    <button id="loginButton" type="submit">${recovering?'Redefinir senha':setup?'Criar senha e começar':'Entrar'}</button>
   </form>${info.multiuser?recovering||link?'<a href="/">Voltar ao login</a>':'<p>Cadastro por convite.</p><a id="forgot" href="#recuperar">Esqueci minha senha</a>':''}`;
- if(info.multiuser&&$('#forgot'))$('#forgot').onclick=e=>{e.preventDefault();history.replaceState(null,'','#recuperar');showLogin().catch(()=>location.reload())};
+ if(info.multiuser&&$('#forgot'))$('#forgot').onclick=e=>{e.preventDefault();form.inert=true;form.setAttribute('aria-busy','true');history.replaceState(null,'','#recuperar');showLogin().catch(()=>location.reload())};
  const form=$('#loginForm');
  form.onclick=event=>{
   const toggle=event.target.closest('button[aria-controls]');

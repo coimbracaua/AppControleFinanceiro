@@ -198,12 +198,17 @@ test('Chrome 360 e 1280 • criar conta, emitir convite e entrar com perfil isol
  }
  await admin.locator('[data-page=settings]:visible').first().click();
  await admin.click('#openMembers');
- admin.on('dialog',d=>d.accept());
+ admin.once('dialog',d=>d.accept());
  await admin.getByText('Suspender',{exact:true}).click();
  await admin.getByText('Excluir definitivamente',{exact:true}).click();
  await admin.getByLabel('Digite o e-mail da conta suspensa').fill('novo@example.test');
  await admin.getByLabel('Sua senha de administrador').fill(password+'!');
- await admin.getByText('Excluir conta e dados',{exact:true}).click();
+ const erase=admin.getByText('Excluir conta e dados',{exact:true});
+ const check=admin.getByRole('checkbox',{name:/Confirmo a exclusão permanente/});
+ await erase.click();
+ assert.equal(await check.evaluate(input=>input.validity.valueMissing),true);
+ await check.check();
+ await erase.click();
  await admin.getByText('Conta e dados financeiros excluídos.').waitFor();
  assert.equal(await admin.locator('#members section').filter({hasText:'novo@example.test'}).count(),0);
 });

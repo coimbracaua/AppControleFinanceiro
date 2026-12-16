@@ -73,6 +73,12 @@ export function memberPanel(){
     input.maxLength=type==='password'?128:type==='email'?254:80;
     if(type==='password'){input.minLength=12;input.autocomplete=key==='current'?'current-password':'new-password'}
    }
+   if(mode==='erase'){
+    const label=el('label','',f);
+    const check=el('input','',label);
+    check.type='checkbox';check.required=true;
+    label.append(document.createTextNode('Confirmo a exclusão permanente desta conta e de seus dados.'));
+   }
    el('button',title,f).className='primary';
    f.onsubmit=e=>{e.preventDefault();submit(mode,{...Object.fromEntries(new FormData(f)),...extra},ask)};
   }
@@ -105,7 +111,8 @@ export function memberPanel(){
     const box=el('details','',row);
     el('summary','Excluir definitivamente',box);
     el('p','Esta ação apaga o perfil, as sessões, os links, o histórico de importações e todos os dados financeiros desta pessoa. Não pode ser desfeita.',box);
-    form('erase','Excluir conta e dados',[['email','Digite o e-mail da conta suspensa','email'],['current','Sua senha de administrador','password']],box,{id:u.id},'Excluir definitivamente '+u.email+' e todos os seus dados?');
+    form('erase','Excluir conta e dados',[['email','Digite o e-mail da conta suspensa','email'],['current','Sua senha de administrador','password']],box,{id:u.id});
+    box.ontoggle=()=>{if(!box.open)box.querySelector('form').reset()};
     box.querySelector('button').className='secondary danger';
    }
    if(u.enabled){
