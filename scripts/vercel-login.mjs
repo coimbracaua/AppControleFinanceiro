@@ -1,3 +1,4 @@
+import {memberPanel} from './member-panel.mjs';
 export function withVercelLogin(html){
  function unique(marker){
   const index=html.indexOf(marker);
@@ -17,9 +18,11 @@ export function withVercelLogin(html){
  replaceOnce('</style>',accessStyle+'</style>');
  const sha=process.env.VERCEL_GIT_COMMIT_SHA;
  const version=/^[a-f0-9]{40}$/.test(sha)?sha.slice(0,12):'local';
- replaceOnce(block,showLogin.toString());
+ replaceOnce(block,showLogin.toString()+'\n'+memberPanel.toString());
+ replaceOnce('migrationPending=v.data.schemaVersion', "window.bolsoMember=r.headers.get('X-Bolso-Member');migrationPending=v.data.schemaVersion");
+ replaceOnce('try{return await fetch(url,options)}',"if(window.bolsoMember&&options?.method==='PUT')options.headers['X-Bolso-Member']=window.bolsoMember;try{return await fetch(url,options)}");
  replaceOnce('</head>','<script>('+monitorClient.toString()+')('+JSON.stringify(version)+')</script></head>');
- replaceOnce('/* vercel-ready */', "document.body.classList.remove('locked');if($('#loginForm'))$('#title').focus();$('#access').remove();document.dispatchEvent(new Event('bolso:ready'));");
+ replaceOnce('/* vercel-ready */', "document.body.classList.remove('locked');if($('#loginForm'))$('#title').focus();$('#access').remove();if(window.bolsoMember&&!document.getElementById('members'))memberPanel();document.dispatchEvent(new Event('bolso:ready'));");
  replaceOnce('/* vercel-load-error */', "if($('#accessContent')){$('#accessContent').innerHTML='<p role=\"alert\"></p><button id=\"retryLogin\">Tentar novamente</button>';$('#accessContent p').textContent=e.message===offlineMessage?offlineMessage:'Não foi possível conectar ao Bolso.';$('#retryLogin').onclick=load;return}");
  if(!html.includes('await showLogin()'))throw Error('Login Vercel: chamada ausente');
  return html;
@@ -41,6 +44,10 @@ const accessPage=`<main id="access">
 </main>`;
 
 const accessStyle=`
+#members{width:min(94vw,540px);padding:24px;max-height:88dvh;overflow:auto;overflow-wrap:anywhere;color:var(--ink);background:var(--surface)}
+#members section,#members form{display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--line)}
+#members input,#loginForm>input{display:block;width:100%;min-width:0;margin:6px 0 10px;padding:12px;border:1px solid var(--muted);border-radius:10px;color:var(--ink);background:var(--surface)}
+#members button{white-space:normal;height:auto;min-height:44px}
 body.locked{margin:0;padding:0;background:var(--mint)}
 body.locked>:not(#access){display:none!important}
 #access{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:32px 20px;color:var(--ink)}
@@ -77,7 +84,9 @@ async function showLogin(){
  const r=await requestApp('/api/auth');
  const info=await r.json();
  if(!r.ok||typeof info.configured!=='boolean')throw Error('Acesso indisponível');
- const setup=!info.configured;
+ const link=info.multiuser&&location.hash.match(/^#(invite|reset)=([0-9a-f]{64})$/);
+ if(link)history.replaceState(null,'',location.pathname);
+ const setup=!!link||!info.configured;
  const field=(id,label)=>`<label for="${id}">${label}</label>
   <div class="password-box">
    <input id="${id}" type="password" minlength="12" maxlength="128" autocomplete="${setup?'new-password':'current-password'}" required>
@@ -87,14 +96,16 @@ async function showLogin(){
     </svg>
    </button>
   </div>`;
- $('#accessContent').innerHTML=`<h1>${setup?'Crie sua senha':'Seu espaço pessoal'}</h1>
+ $('#accessContent').innerHTML=`<h1>${link?.[1]==='reset'?'Redefina sua senha':setup?'Crie sua senha':'Seu espaço pessoal'}</h1>
   <p>${setup?'Use pelo menos 12 caracteres para proteger seu acesso.':'Entre para acompanhar suas finanças.'}</p>
   <form id="loginForm">
+   ${link?.[1]==='invite'?'<label for="memberName">Seu nome</label><input id="memberName" autocomplete="name" maxlength="80" required>':''}
+   ${info.multiuser?'<label for="memberEmail">E-mail</label><input type="email" id="memberEmail" autocomplete="username" maxlength="254" required>':''}
    ${field('password','Senha')}
    ${setup?field('confirmPassword','Confirme a senha'):''}
    <span id="loginError" role="alert"></span>
    <button id="loginButton" type="submit">${setup?'Criar senha e começar':'Entrar'}</button>
-  </form>`;
+  </form>${info.multiuser?link?'<a href="/">Voltar ao login</a>':'<p>Cadastro por convite. Para recuperar a senha, solicite um link ao administrador.</p>':''}`;
  const form=$('#loginForm');
  form.onclick=event=>{
   const toggle=event.target.closest('button[aria-controls]');
@@ -127,7 +138,7 @@ async function showLogin(){
   }
   button.disabled=true;
   try{
-   const response=await requestApp('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password,mode:setup?'setup':'login'})});
+   const response=await requestApp('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(info.multiuser?{password,email:$('#memberEmail').value,name:$('#memberName')?.value,mode:link?.[1]||'login',code:link?.[2]}:{password,mode:setup?'setup':'login'})});
    if(response.status===429){
     lockedUntil=Date.now()+(Number(response.headers.get('Retry-After'))||60)*1000;
     countdown();
