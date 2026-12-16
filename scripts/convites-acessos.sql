@@ -38,11 +38,19 @@ BEGIN
  IF NOT FOUND THEN RETURN false; END IF;
  PERFORM set_config('bolso.person',target_id::text,true);
  DELETE FROM bolso.files WHERE person=target_id;
- PERFORM set_config('bolso.person','',true);
  DELETE FROM bolso.sessions WHERE person=target_id;
  DELETE FROM bolso.links WHERE email=confirmation;
- DELETE FROM bolso.people WHERE id=target_id;
- RETURN FOUND;
+ DELETE FROM bolso.limits WHERE key='mail:'||encode(sha256(convert_to(confirmation,'UTF8')),'hex');
+ DELETE FROM bolso.people WHERE id=target_id AND NOT admin AND NOT enabled;
+ IF NOT FOUND OR EXISTS (SELECT FROM bolso.people WHERE id=target_id OR email=confirmation)
+    OR EXISTS (SELECT FROM bolso.sessions WHERE person=target_id)
+    OR EXISTS (SELECT FROM bolso.files WHERE person=target_id)
+    OR EXISTS (SELECT FROM bolso.links WHERE email=confirmation)
+    OR EXISTS (SELECT FROM bolso.limits WHERE key='mail:'||encode(sha256(convert_to(confirmation,'UTF8')),'hex')) THEN
+  RAISE EXCEPTION 'Exclusão incompleta' USING ERRCODE='P0001';
+ END IF;
+ PERFORM set_config('bolso.person','',true);
+ RETURN true;
 END $fn$;
 REVOKE ALL ON FUNCTION bolso.erase_member(text,text,uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION bolso.erase_member(text,text,uuid,text) TO bolso_runtime;

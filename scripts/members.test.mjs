@@ -127,7 +127,22 @@ test('Código pessoal, revogação e exclusão definitiva restrita ao administra
  assert.equal((await call({...erase,current:'incorreta'},owner)).status,401);
  assert.equal((await call({...erase,email:'outro@example.test'},owner)).status,409);
  await assert.rejects(pg.query('delete from bolso.people where id=$1',[user.id]),/permission denied/);
- assert.equal((await call(erase,owner)).status,200);
+ const limitKey='mail:'+createHash('sha256').update(email).digest('hex');
+ await pg.query("insert into bolso.limits values ($1,1,now()+interval '1 hour') on conflict do nothing",[limitKey]);
+ await pg.query("insert into bolso.links values ($1,$2,$3,'reset',now()+interval '1 hour')",[randomUUID(),randomUUID(),email]);
+ // Simula uma exclusão parcial sem erro explícito do PostgreSQL.
+ await pg.exec(`reset role;
+  create function bolso.keep_link() returns trigger language plpgsql as $$ begin return null; end $$;
+  create trigger keep_link before delete on bolso.links for each row execute function bolso.keep_link();
+  set role bolso_runtime;`);
+ assert.equal((await call(erase,owner)).status,409);
+ assert.ok((await call(null,owner)).data.users.some(u=>u.id===user.id));
+ await pg.exec('reset role; drop trigger keep_link on bolso.links; set role bolso_runtime');
+ const deleted=await call(erase,owner);
+ assert.equal(deleted.status,200);
+ assert.equal(deleted.data.removedId,user.id);
+ assert.equal((await pg.query('select 1 from bolso.limits where key=$1',[limitKey])).rows.length,0);
+ assert.equal((await pg.query('select 1 from bolso.links where email=$1',[email])).rows.length,0);
  assert.equal((await call(null,owner,'state')).data.revision,1);
  const again=await signup();
  assert.notEqual(again.id,user.id);
@@ -145,7 +160,7 @@ test('Chrome 360 e 1280 • criar conta, emitir convite e entrar com perfil isol
  await import('./build-vercel.mjs');
  const html=await readFile('public/index.html','utf8');
  const origin='http://localhost';
- let link=code,admin;
+ let link=code,admin,simulated=0;
  for(const width of [1280,360]){
   const page=await browser.newPage({viewport:{width,height:840},serviceWorkers:'block'});
   page.setDefaultTimeout(5000);
@@ -154,6 +169,10 @@ test('Chrome 360 e 1280 • criar conta, emitir convite e entrar com perfil isol
    const req=route.request(),path=new URL(req.url()).pathname;
    if(path==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
    if(!path.startsWith('/api/'))return route.fulfill({status:204});
+   if(req.postDataJSON()?.mode==='erase'&&simulated++<2){
+    const json=simulated===1?{ok:true}:{ok:true,removedId:req.postDataJSON().id};
+    return route.fulfill({status:200,json});
+   }
    const r=await call(req.postDataJSON(),{cookie,id:req.headers()['x-bolso-member']},path.slice(5),req.method());
    if(r.cookie)cookie=r.cookie;
    await route.fulfill({status:r.status,json:r.data,headers:r.id?{'X-Bolso-Member':r.id}:{}});
@@ -208,6 +227,12 @@ test('Chrome 360 e 1280 • criar conta, emitir convite e entrar com perfil isol
  await erase.click();
  assert.equal(await check.evaluate(input=>input.validity.valueMissing),true);
  await check.check();
+ for(const message of ['O servidor não confirmou','O perfil ainda aparece']){
+  await erase.click();
+  await admin.getByText(message,{exact:false}).waitFor();
+  assert.equal(await admin.getByText('Conta e dados financeiros excluídos.').count(),0);
+  await admin.getByLabel('Sua senha de administrador').fill(password+'!');
+ }
  await erase.click();
  await admin.getByText('Conta e dados financeiros excluídos.').waitFor();
  assert.equal(await admin.locator('#members section').filter({hasText:'novo@example.test'}).count(),0);

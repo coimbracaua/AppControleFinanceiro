@@ -17,9 +17,12 @@ export function memberPanel(){
   return b;
  };
  const date=value=>new Date(value).toLocaleString('pt-BR');
- async function refresh(){
+ async function refresh(removedId){
   const r=await requestApp('/api/auth'),info=await r.json();
   if(!r.ok||info.me?.id!==window.bolsoMember){location.reload();return}
+  if(removedId&&(!Array.isArray(info.users)||info.users.some(u=>u.id===removedId))){
+   throw Error('O perfil ainda aparece na lista. A exclusão não foi confirmada.');
+  }
   profile=info.me;
   const avatar=document.querySelector('.topright .avatar');
   if(avatar){
@@ -30,16 +33,23 @@ export function memberPanel(){
   const title=el('h2','Minha conta');title.id='membersTitle';
   button('Fechar',()=>dialog.close());
   const status=el('p','');status.setAttribute('role','status');
-  async function submit(mode,data,ask){
+  async function submit(mode,data,ask,feedback=status){
    if(ask&&!window.confirm(ask))return;
    if(dialog.hasAttribute('aria-busy'))return;
    dialog.setAttribute('aria-busy','true');
+   if(mode==='erase'){
+    status.textContent='';
+    feedback.textContent='Verificando a exclusão…';
+   }
    try{
     const r=await requestApp('/api/auth',{method:'POST',headers:{'Content-Type':'application/json','X-Bolso-Member':profile.id},body:JSON.stringify({mode,...data})});
     const result=await r.json();
     if(!r.ok)throw Error(result.error);
     if(mode==='password'){location.reload();return}
-    await refresh();
+    if(mode==='erase'&&(result.ok!==true||result.removedId!==data.id)){
+     throw Error('O servidor não confirmou a exclusão deste perfil. Atualize a lista.');
+    }
+    await refresh(mode==='erase'?data.id:undefined);
     const message=dialog.querySelector('[role=status]');
     message.textContent=result.code?'Link de uso único válido até '+date(result.expires)+'. Compartilhe em particular.':'Atualizado.';
     if(result.recovery){
@@ -52,7 +62,7 @@ export function memberPanel(){
      },message);
      input.focus();
     }
-    if(mode==='erase')message.textContent='Conta e dados financeiros excluídos.';
+    if(mode==='erase')message.textContent='Conta e dados financeiros excluídos. Perfil removido: '+data.email.trim().toLowerCase();
     if(result.code){
      const link=el('input','',message);link.readOnly=true;link.setAttribute('aria-label','Link privado');
      link.value=location.origin+'/#'+(mode==='issue'?'invite':'reset')+'='+result.code;
@@ -62,7 +72,10 @@ export function memberPanel(){
      },message);
     }
     dialog.scrollTop=0;
-   }catch(e){status.textContent=e.message;dialog.scrollTop=0}
+   }catch(e){
+    feedback.textContent=e.message||'Não foi possível confirmar a operação.';
+    feedback.scrollIntoView({block:'nearest'});
+   }
    finally{dialog.removeAttribute('aria-busy')}
   }
   function form(mode,title,fields,parent,extra={},ask){
@@ -80,7 +93,14 @@ export function memberPanel(){
     label.append(document.createTextNode('Confirmo a exclusão permanente desta conta e de seus dados.'));
    }
    el('button',title,f).className='primary';
-   f.onsubmit=e=>{e.preventDefault();submit(mode,{...Object.fromEntries(new FormData(f)),...extra},ask)};
+   const feedback=mode==='erase'?el('p','',f):status;
+   if(mode==='erase')feedback.setAttribute('role','alert');
+   f.onsubmit=e=>{
+    e.preventDefault();
+    const data={...Object.fromEntries(new FormData(f)),...extra};
+    if(mode==='erase')f.elements.current.value='';
+    submit(mode,data,ask,feedback);
+   };
   }
   el('p',profile.email);
   form('profile','Atualizar nome',[['name','Nome','text',profile.name]]);
@@ -105,7 +125,7 @@ export function memberPanel(){
   el('h3','Pessoas');
   for(const u of info.users){
    const row=el('section',u.name+' · '+u.email);
-   el('p',(u.enabled?'Ativo':'Suspenso')+(u.last_login?' · Último acesso em '+date(u.last_login):''),row);
+   el('p',(u.enabled?'Ativo':'Suspenso · Dados preservados')+(u.last_login?' · Último acesso em '+date(u.last_login):''),row);
    button(u.enabled?'Suspender':'Reativar',()=>submit(u.enabled?'disable':'enable',{id:u.id},'Alterar o acesso de '+u.name+'?'),row);
    if(!u.enabled){
     const box=el('details','',row);
