@@ -226,6 +226,19 @@ test('Chrome 360 e 1280 • criar conta, emitir convite e entrar com perfil isol
  const check=admin.getByRole('checkbox',{name:/Confirmo a exclusão permanente/});
  await erase.click();
  assert.equal(await check.evaluate(input=>input.validity.valueMissing),true);
+ for(const [width,colorScheme] of [[360,'light'],[360,'dark'],[1280,'light'],[1280,'dark']]){
+  await admin.setViewportSize({width,height:840});
+  await admin.emulateMedia({colorScheme});
+  await admin.waitForFunction(theme=>document.documentElement.dataset.theme===theme,colorScheme);
+  const background=()=>check.evaluate(input=>getComputedStyle(input).backgroundColor);
+  const before=await background();
+  await check.click();
+  assert.equal(await check.isChecked(),true);
+  assert.notEqual(await background(),before,'A marcação deve mudar o fundo da caixa');
+  assert.notEqual(await background(),await check.evaluate(input=>getComputedStyle(input,'::after').backgroundColor));
+  await check.press('Space');
+  assert.equal(await check.isChecked(),false);
+ }
  await check.check();
  for(const message of ['O servidor não confirmou','O perfil ainda aparece']){
   await erase.click();
