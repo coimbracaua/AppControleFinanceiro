@@ -12,6 +12,12 @@ async function fixture(t){
  const pg=new PGlite();
  t.after(()=>pg.close());
  await pg.exec('create role bolso_runtime;'+await readFile('scripts/convites.sql','utf8'));
+ const upgrade=await readFile('scripts/convites-acessos.sql','utf8');
+ await assert.rejects(pg.exec(upgrade),/Selecione o banco/);
+ await pg.exec('rollback');
+ const local=upgrade.replace("current_database() <> 'bolso_convites'","current_database() <> 'postgres'");
+ await pg.exec(local);
+ await pg.exec(local);
  const code=randomBytes(32).toString('hex');
  await pg.query("insert into bolso.links values ($1,$2,'','owner',now()+interval '1 hour')",[randomUUID(),createHash('sha256').update(code).digest('hex')]);
  await pg.exec('set role bolso_runtime');
@@ -82,6 +88,56 @@ test('Convites, perfis, isolamento financeiro por sessão e RLS, recuperação e
  assert.equal((await state(session)).status,401);
 });
 
+test('Código pessoal, revogação e exclusão definitiva restrita ao administrador',async t=>{
+ const {call,pg,code}=await fixture(t);
+ const owner=await call({mode:'invite',email:'admin@example.test',password,name:'Admin',code});
+ owner.id=(await call(null,owner)).data.me.id;
+ const email='teste@example.test';
+ const invite=async()=> (await call({mode:'issue',email},owner)).data.code;
+ const signup=async()=>{
+  const u=await call({mode:'invite',email,password,name:'Pessoa',code:await invite()});
+  u.id=(await call(null,u)).data.me.id;
+  return u;
+ };
+ const user=await signup();
+ const data=normalizeState({accounts:[],goals:[],transactions:[]});
+ for(const s of [user,owner])assert.equal((await call({revision:0,data},s,'state','PUT',{'x-bolso-import':'save'})).status,200);
+ const generate=async(current=password)=> (await call({mode:'generateRecovery',current},user)).data.recovery;
+ assert.equal(await generate('errada'),undefined);
+ const recover=code=>call({mode:'recoverSelf',email,password:password+'!',code});
+ const expired=await generate();
+ await pg.query("update bolso.people set recovery_until=now()-interval '1 day' where id=$1",[user.id]);
+ assert.equal((await recover(expired)).status,401);
+ const first=await generate(),second=await generate();
+ assert.equal((await recover(first)).status,401);
+ const backup=await call({mode:'recover',email},owner);
+ assert.equal((await recover(second)).status,200);
+ assert.equal((await recover(second)).status,401);
+ assert.equal((await call({mode:'reset',email,password,code:backup.data.code})).status,401);
+ assert.equal((await call(null,user,'state')).status,401);
+ assert.equal((await call({mode:'login',email,password})).status,401);
+ const session=await call({mode:'login',email,password:password+'!'});
+ session.id=user.id;
+ assert.equal((await call(null,session,'state')).data.revision,1);
+ const erase={mode:'erase',id:user.id,email,current:password};
+ assert.equal((await call(erase,session)).status,403);
+ assert.equal((await call({...erase,id:owner.id},owner)).status,403);
+ assert.equal((await call(erase,owner)).status,409);
+ await call({mode:'disable',id:user.id},owner);
+ assert.equal((await call({...erase,current:'incorreta'},owner)).status,401);
+ assert.equal((await call({...erase,email:'outro@example.test'},owner)).status,409);
+ await assert.rejects(pg.query('delete from bolso.people where id=$1',[user.id]),/permission denied/);
+ assert.equal((await call(erase,owner)).status,200);
+ assert.equal((await call(null,owner,'state')).data.revision,1);
+ const again=await signup();
+ assert.notEqual(again.id,user.id);
+ assert.equal((await call(null,again,'state')).data.revision,0);
+ await pg.exec('reset role');
+ for(const [table,key] of [['files','person'],['people','id'],['sessions','person']]){
+  assert.equal((await pg.query('select count(*)::int as n from bolso.'+table+' where '+key+'=$1',[user.id])).rows[0].n,0);
+ }
+});
+
 test('Chrome 360 e 1280 • criar conta, emitir convite e entrar com perfil isolado',async t=>{
  const browser=await openChrome(t);
  if(!browser)return;
@@ -89,7 +145,7 @@ test('Chrome 360 e 1280 • criar conta, emitir convite e entrar com perfil isol
  await import('./build-vercel.mjs');
  const html=await readFile('public/index.html','utf8');
  const origin='http://localhost';
- let link=code;
+ let link=code,admin;
  for(const width of [1280,360]){
   const page=await browser.newPage({viewport:{width,height:840},serviceWorkers:'block'});
   page.setDefaultTimeout(5000);
@@ -116,10 +172,38 @@ test('Chrome 360 e 1280 • criar conta, emitir convite e entrar com perfil isol
   await page.waitForSelector('#members[open]');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   if(width===1280){
+   admin=page;
    await page.fill('#members input[type=email]','novo@example.test');
    await page.getByText('Gerar convite',{exact:true}).click();
    link=(await page.getByLabel('Link privado').inputValue()).split('=')[1];
   }else assert.equal(await page.locator('#members input[type=email]').count(),0);
-  await page.close();
+  page.once('dialog',d=>d.accept());
+  await page.getByLabel('Confirme sua senha',{exact:true}).fill(password);
+  await page.getByRole('button',{name:'Gerar código de recuperação'}).click();
+  const key=await page.getByLabel('Código de recuperação',{exact:true}).inputValue();
+  await page.keyboard.press('Escape');
+  await page.click('#logout');
+  await page.click('#forgot');
+  await page.fill('#recoveryCode',key);
+  const email=width===1280?'admin@example.test':'novo@example.test';
+  await page.fill('#memberEmail',email);
+  await page.fill('#password',password+'!');
+  await page.fill('#confirmPassword',password+'!');
+  await page.click('#loginButton');
+  await page.getByText('Senha redefinida.',{exact:false}).waitFor();
+  await page.fill('#memberEmail',email);
+  await page.fill('#password',password+'!');
+  await page.click('#loginButton');
+  await page.waitForSelector('body:not(.locked)');
  }
+ await admin.locator('[data-page=settings]:visible').first().click();
+ await admin.click('#openMembers');
+ admin.on('dialog',d=>d.accept());
+ await admin.getByText('Suspender',{exact:true}).click();
+ await admin.getByText('Excluir definitivamente',{exact:true}).click();
+ await admin.getByLabel('Digite o e-mail da conta suspensa').fill('novo@example.test');
+ await admin.getByLabel('Sua senha de administrador').fill(password+'!');
+ await admin.getByText('Excluir conta e dados',{exact:true}).click();
+ await admin.getByText('Conta e dados financeiros excluídos.').waitFor();
+ assert.equal(await admin.locator('#members section').filter({hasText:'novo@example.test'}).count(),0);
 });

@@ -86,7 +86,8 @@ async function showLogin(){
  if(!r.ok||typeof info.configured!=='boolean')throw Error('Acesso indisponível');
  const link=info.multiuser&&location.hash.match(/^#(invite|reset)=([0-9a-f]{64})$/);
  if(link)history.replaceState(null,'',location.pathname);
- const setup=!!link||!info.configured;
+ const recovering=info.multiuser&&location.hash==='#recuperar';
+ const setup=recovering||!!link||!info.configured;
  const field=(id,label)=>`<label for="${id}">${label}</label>
   <div class="password-box">
    <input id="${id}" type="password" minlength="12" maxlength="128" autocomplete="${setup?'new-password':'current-password'}" required>
@@ -96,16 +97,18 @@ async function showLogin(){
     </svg>
    </button>
   </div>`;
- $('#accessContent').innerHTML=`<h1>${link?.[1]==='reset'?'Redefina sua senha':setup?'Crie sua senha':'Seu espaço pessoal'}</h1>
+ $('#accessContent').innerHTML=`<h1>${recovering||link?.[1]==='reset'?'Redefina sua senha':setup?'Crie sua senha':'Seu espaço pessoal'}</h1>
   <p>${setup?'Use pelo menos 12 caracteres para proteger seu acesso.':'Entre para acompanhar suas finanças.'}</p>
   <form id="loginForm">
    ${link?.[1]==='invite'?'<label for="memberName">Seu nome</label><input id="memberName" autocomplete="name" maxlength="80" required>':''}
    ${info.multiuser?'<label for="memberEmail">E-mail</label><input type="email" id="memberEmail" autocomplete="username" maxlength="254" required>':''}
-   ${field('password','Senha')}
+   ${recovering?'<label for="recoveryCode">Código de recuperação</label><input id="recoveryCode" autocomplete="off" maxlength="64" required><p>Use o código salvo em Minha conta e acessos. Sem o código, procure o administrador.</p>':''}
+   ${field('password',recovering?'Nova senha':'Senha')}
    ${setup?field('confirmPassword','Confirme a senha'):''}
    <span id="loginError" role="alert"></span>
-   <button id="loginButton" type="submit">${setup?'Criar senha e começar':'Entrar'}</button>
-  </form>${info.multiuser?link?'<a href="/">Voltar ao login</a>':'<p>Cadastro por convite. Para recuperar a senha, solicite um link ao administrador.</p>':''}`;
+   <button id="loginButton" type="submit">${recovering?'Redefinir senha':setup?'Criar senha e começar':'Entrar'}</button>
+  </form>${info.multiuser?recovering||link?'<a href="/">Voltar ao login</a>':'<p>Cadastro por convite.</p><a id="forgot" href="#recuperar">Esqueci minha senha</a>':''}`;
+ if(info.multiuser&&$('#forgot'))$('#forgot').onclick=e=>{e.preventDefault();history.replaceState(null,'','#recuperar');showLogin().catch(()=>location.reload())};
  const form=$('#loginForm');
  form.onclick=event=>{
   const toggle=event.target.closest('button[aria-controls]');
@@ -138,7 +141,7 @@ async function showLogin(){
   }
   button.disabled=true;
   try{
-   const response=await requestApp('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(info.multiuser?{password,email:$('#memberEmail').value,name:$('#memberName')?.value,mode:link?.[1]||'login',code:link?.[2]}:{password,mode:setup?'setup':'login'})});
+   const response=await requestApp('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(info.multiuser?{password,email:$('#memberEmail').value,name:$('#memberName')?.value,mode:recovering?'recoverSelf':link?.[1]||'login',code:recovering?$('#recoveryCode').value:link?.[2]}:{password,mode:setup?'setup':'login'})});
    if(response.status===429){
     lockedUntil=Date.now()+(Number(response.headers.get('Retry-After'))||60)*1000;
     countdown();
@@ -146,6 +149,13 @@ async function showLogin(){
    }
    const result=await response.json();
    if(!response.ok){error.textContent=result.error||'Não foi possível entrar.';return}
+   if(recovering){
+    history.replaceState(null,'','/');
+    await showLogin();
+    $('#loginError').textContent='Senha redefinida. Entre com a nova senha.';
+    $('#memberEmail').focus();
+    return;
+   }
    await load();
   }catch(err){error.textContent=err.message===offlineMessage?offlineMessage:'Não foi possível conectar. Tente novamente.'}
   finally{button.disabled=Date.now()<lockedUntil}
