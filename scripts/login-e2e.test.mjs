@@ -79,28 +79,25 @@ test('Chrome: cadastro, acesso recusado e recuperação de falha no login da Ver
   await t.test('360px sem corte no tema e no Calendário — '+colorScheme,async()=>{
    await page.emulateMedia({colorScheme});
    await page.reload();
-   await page.waitForSelector('#themeControl + .ui-select');
+   await page.waitForSelector('#themeControl');
    const metrics=await page.evaluate(async()=>{
     await document.fonts.ready;
     const root=document.documentElement;
-    const select=document.querySelector('#themeControl');
-    const control=select.nextElementSibling;
-    const naturalWidth=control.scrollWidth;
+    const control=document.querySelector('#themeControl');
+    const bounds=control.getBoundingClientRect();
     const calendar=document.querySelector('.bottom-nav [data-page="planning"]');
     const button=calendar.getBoundingClientRect();
     const label=calendar.lastElementChild.getBoundingClientRect();
     return {
      theme:root.dataset.theme,scroll:root.scrollWidth,width:root.clientWidth,
-     selected:select.selectedOptions[0].text,font:parseFloat(getComputedStyle(control).fontSize),
-     naturalWidth,actualWidth:control.clientWidth,
+     label:control.getAttribute('aria-label'),themeWidth:bounds.width,themeHeight:bounds.height,
      height:button.height,margin:Math.min(label.left-button.left,button.right-label.right)
     };
    });
    assert.equal(metrics.theme,colorScheme);
    assert.equal(metrics.scroll,metrics.width);
-   assert.equal(metrics.selected,'Tema do sistema');
-   assert.ok(metrics.font>=12);
-   assert.ok(metrics.actualWidth>=metrics.naturalWidth,JSON.stringify(metrics));
+   assert.equal(metrics.label,colorScheme==='dark'?'Ativar tema claro':'Ativar tema escuro');
+   assert.ok(metrics.themeWidth>=44&&metrics.themeHeight>=44,JSON.stringify(metrics));
    assert.ok(metrics.height>=44&&metrics.margin>0,JSON.stringify(metrics));
   });
  }

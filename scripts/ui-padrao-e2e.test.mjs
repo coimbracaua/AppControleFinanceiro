@@ -90,7 +90,7 @@ test('Padrão visual no Chrome',async t=>{
     assert.equal(await $('.ui-tooltip').innerText(),'Recolher menu');
     await page.mouse.move(0,0);
     await key('Escape');
-    await $('#themeControl + button').focus();
+    await $('#themeControl').focus();
     await key('Tab');
     assert.ok(await toggle.evaluate(el=>document.activeElement===el));
     await $('.ui-tooltip.visible').waitFor();
@@ -517,8 +517,8 @@ test('Menu: tooltip respeita foco visível e sai após clique do mouse',async t=
    const trigger=page.locator(mobile?'.bottom-nav [data-page=more]':'#sidebarToggle');
    // O menu móvel tem rótulos visíveis. Ativamos a mesma dica só nesta página de teste.
    if(mobile)await trigger.evaluate(el=>el.dataset.tooltip='Mais');
-   const before=page.locator(mobile?'.bottom-nav [data-page=cards]':'#themeControl + button');
-   const tip=page.locator('#action-tooltip.visible');
+   const before=page.locator(mobile?'.bottom-nav [data-page=cards]':'#themeControl');
+   const tip=page.locator('#action-tooltip.visible').filter({hasText:mobile?/^Mais$/:/^(Recolher|Expandir) menu$/});
    const shot=async name=>{
     if(process.env.BOLSO_UI_SHOTS)await page.screenshot({path:process.env.BOLSO_UI_SHOTS+'/'+width+'-'+colorScheme+'-'+name+'.png'});
    };

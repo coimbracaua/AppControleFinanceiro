@@ -1,0 +1,23 @@
+#installDialog{box-sizing:border-box;width:420px;padding:18px;max-width:calc(100% - 24px)}
+.install-head{display:grid;grid-template-columns:36px minmax(0,1fr) 44px;gap:9px;align-items:start}
+.install-sign{display:grid;place-items:center;width:36px;height:36px;margin-top:4px;border-radius:10px;background:var(--mint);color:var(--green)}
+#installTitle{margin:8px 0 0;font-size:20px;line-height:1.2}
+#installSummary{margin:6px 0 14px;color:var(--muted)}
+.install-options{display:grid;gap:12px}
+.install-options p{margin:0}
+#installAddress,#installInstructions,#apkDownload{padding:12px;border:1px solid var(--line);border-radius:11px}
+#installAddress{background:var(--bg)}
+#installAddress strong,#installInstructions strong{color:var(--ink)}
+.install-scope,#installInstructions li,#apkDownload p{color:var(--muted);font-size:13px}
+#installAddress .install-scope{margin:4px 0 10px}
+#installInstructions ol{margin:6px 0 0;padding-inline-start:20px}
+#installInstructions li+li{margin-top:4px}
+#installDialog .install-primary,#installDialog .install-secondary{display:flex;justify-content:center;align-items:center;min-height:44px;padding:8px 12px;border-radius:9px;text-align:center;text-decoration:none;line-height:1.3;font-weight:650}
+#installDialog .install-primary{background:var(--green);color:var(--surface)}
+#installDialog .install-secondary{color:var(--green);border:1px solid var(--line);background:var(--surface)}
+#apkDownload p{margin-top:6px}
+#installFootnote,#installFeedback{margin:12px 0 0;font-size:12px;color:var(--muted)}
+#updateApp{margin-top:12px}
+
+#installDialog [hidden],#installFeedback:empty{display:none}
+#installTitle:focus{outline:none}

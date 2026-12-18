@@ -12,26 +12,36 @@
   const canonicalHost=document.querySelector('#canonicalInstall').origin;
   const alternateHost=location.origin!==canonicalHost;
   const locked=()=>document.body.classList.contains('locked');
-  document.querySelector('#installAddress').hidden=!alternateHost;
-  const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||new URLSearchParams(location.search).get('source')==='android-apk'||document.referrer.startsWith('android-app://br.com.coimbracaua.bolso');
-  const sync=()=>{const installed=standalone();const apkDownload=document.querySelector('#apkDownload');if(apkDownload)apkDownload.hidden=installed;button.hidden=false;button.setAttribute('aria-label',installed?'Aplicativo instalado — ver opções':'Instalar o Bolso');button.title=installed?'Aplicativo instalado — ver opções':'Instalar o Bolso';nativeButton.hidden=installed||!promptEvent||alternateHost;instructions.hidden=installed||alternateHost;document.querySelector('#installSummary').textContent=installed?'O Bolso já está instalado neste dispositivo.':'Adicione o Bolso à sua tela inicial para abrir como um aplicativo.'};
+  const address=document.querySelector('#installAddress'),apkDownload=document.querySelector('#apkDownload');
+  const title=document.querySelector('#installTitle'),summary=document.querySelector('#installSummary');
   const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const android=/Android/.test(navigator.userAgent);
+  const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||new URLSearchParams(location.search).get('source')==='android-apk'||document.referrer.startsWith('android-app://br.com.coimbracaua.bolso');
+  const sync=()=>{
+    const installed=standalone(), label=installed?'Aplicativo instalado — ver opções':'Instalar o Bolso';
+    button.hidden=false;button.setAttribute('aria-label',label);button.title=label;
+    title.textContent=installed?'Bolso instalado':'Instalar o Bolso';
+    summary.textContent=installed?'O Bolso já está instalado neste dispositivo.':alternateHost?'Instale a versão oficial do Bolso.':android||ios?'Abra o Bolso pela tela inicial.':'Abra o Bolso em uma janela própria.';
+    nativeButton.hidden=installed||!promptEvent||alternateHost;
+    address.hidden=installed||!alternateHost;
+    instructions.hidden=installed||alternateHost;
+    if(apkDownload)apkDownload.hidden=installed||!android;
+  };
   instructions.innerHTML=ios
-    ? '<p>No iPhone ou iPad, abra este endereço no <strong>Safari</strong>:</p><ol><li>Toque em <strong>Compartilhar</strong> (quadrado com seta para cima).</li><li>Escolha <strong>Adicionar à Tela de Início</strong>.</li><li>Se aparecer, ative <strong>Abrir como App</strong> e toque em <strong>Adicionar</strong>.</li></ol>'
+    ? '<strong>No iPhone ou iPad</strong><ol><li>Abra esta página no <b>Safari</b>.</li><li>Toque em <b>Compartilhar</b> e <b>Adicionar à Tela de Início</b>.</li><li>Se aparecer, ative <b>Abrir como App</b> e toque em <b>Adicionar</b>.</li></ol>'
     : android
-    ? '<p>No Android, use o endereço principal no <strong>Chrome</strong>:</p><ol><li>Toque no menu <strong>⋮</strong> do navegador.</li><li>Escolha <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</li><li>Confirme a instalação e procure <strong>Bolso na lista de aplicativos</strong>.</li><li>Para colocar na tela inicial, segure o ícone de Bolso e arraste-o.</li></ol><p>Se continuar em Instalando, cancele a tentativa pendente, atualize o Chrome e confira sua conexão antes de tentar novamente.</p>'
-    : '<p>No computador, abra no <strong>Chrome ou Edge</strong>:</p><ol><li>Clique no ícone de instalação na barra de endereços, quando disponível.</li><li>Ou abra o menu <strong>⋮ → Instalar Bolso</strong> (pode estar em Aplicativos ou Salvar e compartilhar).</li><li>Confirme para abrir o Bolso em sua própria janela.</li></ol>';
-  button.addEventListener('click',()=>{if(locked()||dialog.open)return;sync();dialog.showModal();if(installRequested)feedback.textContent='O Chrome recebeu sua solicitação. Procure Bolso na lista de aplicativos do Android. Se estiver pendente, siga as instruções abaixo.'});
+    ? '<strong>No Chrome para Android</strong><ol><li>Abra o menu <b>⋮</b> do navegador.</li><li>Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li><li>Confirme e procure o Bolso na lista de apps.</li></ol>'
+    : '<strong>No computador</strong><ol><li>Abra esta página no <b>Chrome ou Edge</b>.</li><li>Use o ícone de instalação na barra de endereços ou procure <b>Instalar Bolso</b> no menu.</li></ol>';
+  button.addEventListener('click',()=>{if(locked()||dialog.open)return;sync();dialog.showModal();if(installRequested&&!standalone())feedback.textContent=android?'Solicitação enviada. Procure o Bolso na lista de aplicativos.':'Solicitação enviada ao navegador.'});
   document.querySelector('#closeInstall').addEventListener('click',()=>dialog.close());
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;sync()});
   nativeButton.addEventListener('click',async()=>{
     if(!promptEvent||alternateHost||locked())return;
     const current=promptEvent;promptEvent=null;sync();
-    try{await current.prompt();const result=await current.userChoice;if(result.outcome==='accepted'){installRequested=true;feedback.textContent='Solicitação enviada ao Android. Aguarde e procure Bolso na lista de aplicativos. O ícone pode não ser adicionado automaticamente à tela inicial.';installTimer=setTimeout(()=>{if(!standalone())feedback.textContent='Se a instalação continua pendente, cancele a tentativa no Chrome e tente pelo endereço principal. Se Bolso já aparece na lista de apps, segure o ícone e arraste-o para a tela inicial.'},30000)}else feedback.textContent='Você pode instalar depois pelo menu do navegador.'}
+    try{await current.prompt();const result=await current.userChoice;if(result.outcome==='accepted'){installRequested=true;feedback.textContent=android?'Solicitação enviada. Procure o Bolso na lista de aplicativos.':'Solicitação enviada ao navegador.';installTimer=setTimeout(()=>{if(!standalone())feedback.textContent='Se a instalação ainda estiver pendente, confira a conexão e tente pelo menu do navegador.'},30000)}else feedback.textContent='Você pode instalar depois pelo menu do navegador.'}
     catch{feedback.textContent='Use as instruções abaixo para instalar pelo navegador.'}
   });
-  window.addEventListener('appinstalled',()=>{promptEvent=null;installRequested=true;sync();feedback.textContent='O Chrome aceitou a instalação. No Android, procure Bolso na lista de aplicativos; para colocá-lo na tela inicial, segure o ícone e arraste. Aguarde a conclusão se ainda aparecer instalando.'});
+  window.addEventListener('appinstalled',()=>{promptEvent=null;installRequested=true;sync();feedback.textContent=android?'Instalação aceita. Procure o Bolso na lista de aplicativos.':'Instalação aceita pelo navegador.'});
   matchMedia('(display-mode: standalone)').addEventListener('change',sync);
   sync();
   function onReady(){

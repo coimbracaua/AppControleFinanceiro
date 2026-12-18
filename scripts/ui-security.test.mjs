@@ -12,7 +12,7 @@ function fixture(data,{missing=[]}={}){
  const nodes=new Map(),events=new Map();
  const node=selector=>{
   if(missing.includes(selector))return null;
-  if(!nodes.has(selector))nodes.set(selector,{value:'2026-12',innerHTML:'',reset(){},showModal(){},classList:{add(){},toggle(){},remove(){}},addEventListener(){}});
+  if(!nodes.has(selector))nodes.set(selector,{value:'2026-12',innerHTML:'',reset(){},showModal(){},setAttribute(){},classList:{add(){},toggle(){},remove(){}},addEventListener(){}});
   return nodes.get(selector);
  };
  const context={InsightsView,setTimeout(){},FinanceDomain,Phase4View,structuredClone,document:{querySelector:node,querySelectorAll:()=>[],addEventListener(name,fn){events.set(name,fn)}},console};
