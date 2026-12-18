@@ -20,13 +20,19 @@ test('campos obrigatórios vazios apontam para o alerta do formulário',()=>{
 });
 
 test('cada ação de ícone está ligada ao mecanismo de descrição dinâmica',()=>{
- for(const attr of ['data-edit-tx','data-delete-tx','data-edit-goal','data-delete-goal','data-edit-account','data-delete-account','id="closeModal"','id="closeSheet"']){
+ for(const attr of ['data-edit-tx','data-delete-tx','data-edit-goal','data-delete-goal','data-edit-account','data-delete-account']){
   const button=[...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find(([tag])=>tag.includes(attr));
   assert.ok(button,attr);
-  assert.match(button[0],/aria-label="[^"]+"[^>]*>.[^<]*<span class="touch-label">/u);
+  assert.match(button[0],/aria-label="[^"]+"[^>]*><!-- ui-icon:(?:edit|trash) --><span class="touch-label">/);
  }
  assert.ok(ui.includes("const triggers = 'button[aria-label]'"));
- assert.ok(ui.includes("if (button?.querySelector('.touch-label')) show(button)"));
+ for(const id of ['closeModal','closeSheet']){
+  const button=html.match(new RegExp('<button[^>]*id="'+id+'"[^>]*>[\\s\\S]*?<\\/button>'))[0];
+  assert.match(button,/aria-label="Fechar[^"]*"/);
+  assert.match(button,/<!-- ui-icon:close -->/);
+  assert.doesNotMatch(button,/touch-label/);
+ }
+ assert.ok(ui.includes("button?.matches('.icon-action,.install-control')"));
  assert.ok(ui.includes("button.setAttribute('aria-describedby'"));
 });
 
@@ -34,7 +40,7 @@ test('botões de ícone têm rótulo acessível mesmo sem a legenda de toque',()
  let count=0;
  for(const [,attrs,body] of (html+pwa).matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)){
   const label=body.replace(/<span class="touch-label">.*?<\/span>/g,'').replace(/<[^>]+>/g,'').trim();
-  if((!label&&!body.includes('<svg'))||/[\p{L}\p{N}]/u.test(label))continue;
+  if((!label&&!body.includes('<svg')&&!body.includes('ui-icon:'))||/[\p{L}\p{N}]/u.test(label))continue;
   assert.match(attrs,/\baria-label="[^"]*\p{L}[^"]*"/u,body);
   count++;
  }
