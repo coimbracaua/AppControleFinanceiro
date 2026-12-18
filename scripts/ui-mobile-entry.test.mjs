@@ -9,18 +9,26 @@ const official='https://appfinanceiro-rust-six.vercel.app/?install=1';
 await import('./build-vercel.mjs');
 const html=await readFile('public/index.html','utf8');
 const install=await readFile('pwa/install.js','utf8');
+const csp=JSON.parse(await readFile('vercel.json','utf8')).headers.flatMap(r=>r.headers).find(h=>h.key.toLowerCase()==='content-security-policy').value;
 const sample=(account=false)=>({schemaVersion:2,accounts:account?[{id:'c',name:'Conta de teste',initial:12000}]:[],transactions:[],goals:[]});
 const phone={...devices['Pixel 5'],deviceScaleFactor:1};
-async function fixture(t,b,{width=390,scheme='light',reducedMotion='reduce',platform='android',canonical=false,signed=true,data=sample(),query='',height=800}={}){
+async function fixture(t,b,{width=390,scheme='light',reducedMotion='reduce',platform='android',canonical=false,signed=true,data=sample(),query='',height=800,preference,firstPaint=false}={}){
  const device=platform==='android'?phone:platform==='ios'?devices['iPhone 13']:{};
  const p=await b.newPage({...device,viewport:{width,height},colorScheme:scheme,reducedMotion,locale:'pt-BR',serviceWorkers:'block'});
  p.setDefaultTimeout(5500);t.after(()=>p.close());
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
  // Só a interface: o ciclo real do service worker é coberto nos testes de release.
- await p.addInitScript(()=>Reflect.deleteProperty(Navigator.prototype,'serviceWorker'));
+ await p.addInitScript(preference=>{
+  Reflect.deleteProperty(Navigator.prototype,'serviceWorker');
+  if(preference)localStorage.setItem('bolso-ui-preferences',JSON.stringify({theme:preference,hiddenIndicators:[]}));
+ },preference);
  await routeLocal(p,origin,r=>{
   const pathname=new URL(r.request().url()).pathname;
-  if(pathname==='/')return r.fulfill({contentType:'text/html;charset=utf-8',body:canonical?html.replace(official,origin+'/?install=1'):html});
+  if(pathname==='/'){
+   let body=canonical?html.replace(official,origin+'/?install=1'):html;
+   if(firstPaint)body=body.replace('</head>','<script>window.firstTheme={theme:document.documentElement.dataset.theme,bg:getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),body:!!document.body};</script></head>');
+   return r.fulfill({headers:{'Content-Security-Policy':csp},contentType:'text/html;charset=utf-8',body});
+  }
   if(pathname.startsWith('/install-'))return r.fulfill({contentType:'application/javascript',body:install});
   if(pathname==='/api/state')return signed?r.fulfill({json:{revision:1,data}}):r.fulfill({status:401,json:{}});
   if(pathname==='/api/auth'){if(r.request().method()==='POST')signed=true;return r.fulfill({json:{configured:true,ok:true}})}
@@ -127,6 +135,94 @@ test('Abas respondem imediatamente, só uma indicação ativa e Adicionar não m
  assert.equal(await $('#view').evaluate(view=>view.getAnimations().length),0);
  assert.equal(await $('.bottom-nav .active').getAttribute('aria-current'),'page');
  assert.deepEqual(errors,[]);
+});
+
+test('A seleção inferior desliza em ambos os sentidos e passa atrás de Adicionar',async t=>{
+ const b=await openChrome(t);if(!b)return;
+ for(const width of [320,390,430])for(const scheme of ['light','dark'])await t.test(width+' / '+scheme,async t=>{
+  const {p,$,errors}=await fixture(t,b,{width,scheme,data:sample(true),reducedMotion:'no-preference'});
+  const measure=(to,dir)=>p.evaluate(({to,dir})=>{
+   const track=document.querySelector('.nav-track'),nav=track.parentElement,view=document.querySelector('#view');
+   const pill=()=>{
+    const style=getComputedStyle(track,'::before'),matrix=new DOMMatrixReadOnly(style.transform);
+    return track.getBoundingClientRect().left+matrix.m41+parseFloat(style.width)/2;
+   };
+   const add=nav.querySelector('.quick-add'),box=add.getBoundingClientRect(),before=pill();
+   const dest=nav.querySelector('[data-page="'+to+'"]'),wanted=dest.getBoundingClientRect();
+   dest.click();
+   getComputedStyle(track,'::before').transform;
+   const slide=track.getAnimations({subtree:true}).find(a=>a.transitionProperty==='transform');
+   const content=view.getAnimations().at(-1);
+   if(!slide)return {missing:true,before};
+   slide.currentTime=75;
+   const half=pill();
+   const actionHit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.closest('button')===add;
+   const mask=getComputedStyle(track).maskImage;
+   slide.finish();const final=pill(),after=add.getBoundingClientRect();
+   return {before,half,final,wanted:wanted.x+wanted.width/2,dir,actionHit,mask,
+    vacant:[after.x,after.width].every((n,i)=>n===[box.x,box.width][i]),
+    frame:content?.effect.getKeyframes()[0]?.transform,
+    one:nav.querySelectorAll('[aria-current]').length,
+    immediate:dest.getAttribute('aria-current')==='page'&&document.activeElement.id==='title'};
+  },{to,dir});
+  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  for(const [to,dir]of [['cards',1],['overview',-1]]){
+   const r=await measure(to,dir);
+   assert.ok(!r.missing&&r.immediate&&r.one===1,JSON.stringify(r));
+   assert.ok((r.half-r.before)*dir>2&&(r.final-r.half)*dir>2&&Math.abs(r.final-r.wanted)<1.5,JSON.stringify(r));
+   assert.equal(r.frame,'translateX('+String(dir*8)+'px)');
+   assert.ok(r.mask.includes('linear-gradient')&&r.actionHit&&r.vacant);
+  }
+  assert.ok(await p.evaluate(()=>innerWidth===document.documentElement.scrollWidth));
+  await p.emulateMedia({reducedMotion:'reduce'});
+  await p.waitForFunction(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
+  await $('.bottom-nav [data-page=planning]').tap();
+  assert.equal(await $('.nav-track').evaluate(e=>e.getAnimations({subtree:true}).length),0);
+  assert.equal(await $('.bottom-nav .active').getAttribute('data-page'),'planning');
+  assert.deepEqual(errors,[]);
+ });
+});
+
+test('Paleta nasce no modo certo, mistura sem tomar o toque e tem alternativa imediata',async t=>{
+ const b=await openChrome(t);if(!b)return;
+ for(const [width,scheme,preference] of [[320,'dark'],[390,'light'],[430,'dark','light'],[1280,'light','dark']])await t.test(width+' / '+scheme+(preference?' salvo '+preference:''),async t=>{
+  const desktop=width===1280;
+  const {p,$,errors}=await fixture(t,b,{width,scheme,firstPaint:true,preference,platform:desktop?'desktop':'android',data:sample(true),reducedMotion:'no-preference'});
+  const initial=preference??scheme;
+  const seed=await p.evaluate(()=>window.firstTheme);
+  assert.equal(seed.theme,initial);assert.equal(seed.body,false);
+  assert.equal(seed.bg,initial==='dark'?'rgb(16, 29, 24)':'rgb(246, 247, 243)');
+  const probe=await $('#themeControl').evaluate(e=>{
+   const root=document.documentElement,read=()=>getComputedStyle(root).getPropertyValue('--bg').trim();
+   const before=read();
+   const start=(document.startViewTransition=()=>{throw new Error('A troca não deve capturar a tela')});
+   e.click();read();
+   const blend=root.getAnimations().find(a=>a.transitionProperty==='--bg');
+   if(!blend)return {before,missing:true};
+   blend.currentTime=90;
+   const mid=read(),duration=blend.effect.getTiming().duration;
+   return {before,mid,duration,after:root.dataset.theme,hit:document.elementFromPoint(e.offsetLeft+10,15)!==null,patched:!!start};
+  });
+  assert.equal(probe.before,seed.bg);
+  assert.equal(probe.duration,250,JSON.stringify(probe));
+  assert.notEqual(probe.mid,probe.before);assert.equal(probe.after,initial==='dark'?'light':'dark');
+  const key=desktop?'#desktopNav [data-page=planning]':'.bottom-nav [data-page=planning]';
+  if(desktop)await $(key).click();else await $(key).tap();
+  assert.match(await $('#title').innerText(),/próximos passos/);
+  await p.waitForFunction(()=>!document.documentElement.classList.contains('theme-blend'));
+  const finish=await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+  assert.notEqual(finish,probe.mid);
+  // Simulate a CSS engine without registered color tokens: no capture or input delay, just the palette change.
+  const fallback=await $('#themeControl').evaluate(e=>{
+   for(const sheet of document.styleSheets)for(let i=sheet.cssRules.length-1;i>=0;i--){
+    if(sheet.cssRules[i].cssText.startsWith('@property --'))sheet.deleteRule(i);
+   }
+   getComputedStyle(document.documentElement).getPropertyValue('--bg');
+   e.click();
+   return [document.documentElement.dataset.theme,document.documentElement.getAnimations().some(a=>a.transitionProperty==='--bg')];
+  });
+  assert.deepEqual(fallback,[initial,false]);assert.deepEqual(errors,[]);
+ });
 });
 
 test('Instalação dá prioridade à ação disponível, mantém endereço e separa os dados de teste',async t=>{
