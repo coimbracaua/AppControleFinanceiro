@@ -46,3 +46,13 @@ test('transfer calendar shows both accounts and keeps forecast total',()=>{
  const html=render({state,mode:'day'});
  assert.match(html,/Destino &lt;seguro&gt;/);assert.ok(!html.includes('undefined'));assert.ok(!html.includes('NaN'));
 });
+
+test('nome acessível começa pelo número visível, anuncia data sem repetir e descreve valores à parte',()=>{
+ const state=base();
+ state.transactions=[{id:'x',description:'Previsto',category:'Outros',type:'expense',amount:100,date:asOf,status:'planned',realizedDate:null,account:'a'}];
+ const html=render({state});
+ assert.match(html,/<strong>1<span class="sr-only"> de dezembro de 2026<\/span><\/strong>/);
+ assert.match(html,/aria-describedby="planning-detail-2026-12-05-count planning-detail-2026-12-05-expense planning-detail-2026-12-05-available"><strong>5<span class="sr-only"> de dezembro de 2026<\/span> <span class="day-today">Hoje/);
+ assert.match(html,/id="planning-detail-2026-12-05-count" class="sr-only">1 lançamento/);
+ assert.match(html,/id="planning-detail-2026-12-05-available" aria-hidden="true">Disponível projetado/);
+});

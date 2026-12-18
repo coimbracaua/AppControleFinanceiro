@@ -205,3 +205,31 @@ test('Preparos simultâneos preservam a cópia do resultado efetivamente salvo',
  assert.equal((await history(store,{revision:3,data:a})).snapshot.revision,2);
  assert.equal((await history(store,current)).snapshot,null);
 });
+
+test('Vercel aceita leitura e reparo de legado, mas bloqueia nova insuficiência antes de gravar',async()=>{
+ const docs=new Map(),writes=[];let seq=0;
+ const store={read:async k=>docs.get(k)??null,write:async(k,value,etag)=>{assert.equal(etag,docs.get(k)?.etag||null);writes.push(k);docs.set(k,{value:structuredClone(value),etag:String(++seq)})},conflict:()=>false};
+ const app=createApp(store,{setupHost:'finance.vercel.app'}),auth=await request(app,'auth','POST',{mode:'setup',password:'senha para transição'});
+ const cookie=auth.headers['Set-Cookie'].split(';')[0],key='finance/owner.json';
+ const get=()=>request(app,'state','GET',null,cookie);
+ const put=(revision,data,op)=>request(app,'state','PUT',{revision,data},cookie,undefined,op?{'x-bolso-import':op}:{});
+ const base={schemaVersion:2,accounts:[{id:'a',name:'Conta',initial:10000}],goals:[{id:'g',name:'Reserva',target:8000}],transactions:[]};
+ const reserve=(id,type,amt,date)=>({id,type,amount:amt,date,realizedDate:date,status:'realized',account:'a',goal:'g',description:id,category:'Outros'});
+ const deposit=reserve('aporte','reserve',5000,'2025-01-15'),old=reserve('out','withdraw',1000,'2025-01-10');
+ const legacy={...base,transactions:[deposit,old]};
+ const worse={...base,transactions:[deposit,{...old,amount:2000}]};
+ assert.equal((await put(0,legacy,'save')).statusCode,400);
+ assert.equal((await get()).json.revision,0);
+ assert.ok(!writes.some(x=>x.startsWith('finance/')));
+ docs.set(key,{value:{data:legacy,revision:1},etag:'legacy'});
+ assert.deepEqual((await get()).json.data,legacy);
+ assert.equal((await put(1,worse,'save')).statusCode,400);
+ assert.ok(!writes.some(x=>x.startsWith('finance/')));
+ const sameHistory={...legacy,accounts:[{...base.accounts[0],name:'Conta renomeada'}]};
+ assert.equal((await put(1,sameHistory)).statusCode,200);
+ const repaired={...base,transactions:[deposit,{...old,realizedDate:'2025-01-20'}]};
+ assert.equal((await put(2,repaired)).statusCode,200);
+ assert.equal((await put(3,legacy,'save')).statusCode,400);
+ assert.equal((await get()).json.revision,3);
+ assert.deepEqual((await get()).json.data,repaired);
+});

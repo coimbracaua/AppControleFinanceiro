@@ -39,3 +39,9 @@ test('OFX rejects truncated, nested, orphan and out-of-list transaction blocks',
  const good=wrap(block());
  for(const text of [wrap(block()+block('two').replace('</STMTTRN>','')),wrap(block().replace('</STMTTRN>',block('two')+'</STMTTRN>')),good.replace('</BANKTRANLIST>','</BANKTRANLIST>'+block('outside')),good.replace('</STMTRS>',''),good+'</STMTTRN>'])assert.throws(()=>parseOFX(text,o));
 });
+
+test('OFX converte centavos grandes exatos sem arredondar ou aceitar acima do teto',()=>{
+ const rows=parseOFX(wrap(block('one','8723456789.12')+block('two','-10000000000.00')+block('three','+9999999999.99')),o);
+ assert.deepEqual(rows.map(r=>r.amount),[872345678912,-1000000000000,999999999999]);
+ for(const value of ['10000000000.01','-10000000000.01','8723456789.123','8.723.456.789,12','1e2','-0.00'])assert.throws(()=>parseOFX(wrap(block('invalid',value)),o),/Valor OFX/);
+});

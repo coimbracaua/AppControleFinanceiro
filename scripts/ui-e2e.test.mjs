@@ -45,8 +45,9 @@ test('Chrome: formulário, confirmação e conexão em 360px',async t=>{
  await page.context().setOffline(false);
  await page.waitForSelector('#save:enabled');
  await page.locator('#save').click();
- await page.waitForSelector('#formError:not(:empty)');
- assert.match(await page.locator('#formError').innerText(),/Sem conexão/);
+ await page.waitForSelector('#modal .save-verification');
+ assert.match(await page.locator('#modal .save-verification').innerText(),/podem já ter sido gravados/);
+ assert.ok(await page.locator('#save').isDisabled());
  await page.keyboard.press('Escape');
  // Simula os campos inseridos dinamicamente pelo login antes da integração da outra branch.
  await page.evaluate(()=>{

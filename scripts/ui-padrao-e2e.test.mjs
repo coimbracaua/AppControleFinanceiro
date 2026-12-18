@@ -275,7 +275,11 @@ test('Padrão visual no Chrome',async t=>{
    await go('planning');
    assert.equal(await $('.planning-count').filter({hasText:/^0 lanç/}).count(),0);
    assert.equal(await $('.day-markers:visible').count(),mobile?1:0);
-   assert.match(await $('.planning-day[data-planning-date="'+date+'"]').getAttribute('aria-label'),/2 lançamentos/);
+   const pickedDay=$('.planning-day[data-planning-date="'+date+'"]');
+   assert.match(await pickedDay.ariaSnapshot(),new RegExp('button "'+Number(date.slice(-2))+' de '));
+   const description=await pickedDay.getAttribute('aria-describedby');
+   assert.ok(description?.split(' ').includes('planning-detail-'+date+'-count'));
+   assert.equal(await $('#planning-detail-'+date+'-count').textContent(),'2 lançamentos');
    await $('.planning-chart ~ details summary').click();
    await checkRecords();
    await $('.planning-chart ~ details summary').click();
@@ -329,17 +333,21 @@ test('Cartões: ciclos, foco e destinos de estorno no Chrome',async t=>{
   const page=await browser.newPage({serviceWorkers:'block',viewport:{width,height:800},reducedMotion:'reduce'});
   await page.clock.setFixedTime(new Date('2026-12-13T15:00:00Z'));
   page.setDefaultTimeout(4000);
-  let data;
+  let data,revision=1;
   await routeLocal(page,'http://localhost',r=>{
    const req=r.request();
    if(req.url()==='http://localhost/')return r.fulfill({body:html,contentType:'text/html;charset=utf-8'});
    if(req.url()!=='http://localhost/api/state')return r.abort();
-   if(req.method()==='PUT')data=req.postDataJSON().data;
-   return r.fulfill({json:{revision:1,data}});
+   if(req.method()==='PUT'){
+    const payload=req.postDataJSON();
+    assert.equal(payload.revision,revision);
+    data=payload.data;revision++;
+   }
+   return r.fulfill({json:{revision,data}});
   });
   const $=s=>page.locator(s);
   async function reset(){
-   data=structuredClone(base);
+   data=structuredClone(base);revision=1;
    await page.goto('http://localhost/');
    await $((width===360?'.bottom-nav':'#desktopNav')+' [data-page=cards]').click();
    await $('.card-detail').waitFor();
@@ -406,13 +414,17 @@ test('Agendas: foco por registro, históricos e confirmações',async t=>{
   page.setDefaultTimeout(10000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  let data=structuredClone(base);
+  let data=structuredClone(base),revision=1;
   await routeLocal(page,'http://localhost',r=>{
    const req=r.request();
    if(req.url()==='http://localhost/')return r.fulfill({body:html,contentType:'text/html;charset=utf-8'});
    if(req.url()!=='http://localhost/api/state')return r.abort();
-   if(req.method()==='PUT')data=req.postDataJSON().data;
-   return r.fulfill({json:{revision:1,data}});
+   if(req.method()==='PUT'){
+    const payload=req.postDataJSON();
+    assert.equal(payload.revision,revision);
+    data=payload.data;revision++;
+   }
+   return r.fulfill({json:{revision,data}});
   });
   const $=sel=>page.locator(sel);
   const saved=()=>page.waitForResponse(r=>r.url()==='http://localhost/api/state'&&r.request().method()==='PUT'&&r.ok());
@@ -611,13 +623,20 @@ test('Extrato filtrado, destinos de transferência e foco após excluir',async t
   const page=await browser.newPage({serviceWorkers:'block',viewport:{width,height:800},reducedMotion:'reduce'});
   t.after(()=>page.close());
   page.setDefaultTimeout(6000);
-  const data=fixture(false);
+  let data=fixture(false),revision=1;
   data.accounts.push({id:'b',name:'Carteira',initial:0});
   data.transactions.push({...data.transactions[1],id:'pix',description:'Entre contas',type:'transfer',destinationAccount:'b'});
   await routeLocal(page,'http://localhost',route=>{
    const url=route.request().url();
    if(url==='http://localhost/')return route.fulfill({body:html,contentType:'text/html;charset=utf-8'});
-   if(url==='http://localhost/api/state')return route.fulfill({json:{revision:1,data}});
+   if(url==='http://localhost/api/state'){
+    if(route.request().method()==='PUT'){
+     const payload=route.request().postDataJSON();
+     assert.equal(payload.revision,revision);
+     data=payload.data;revision++;
+    }
+    return route.fulfill({json:{revision,data}});
+   }
    return route.abort();
   });
   const $=s=>page.locator(s);

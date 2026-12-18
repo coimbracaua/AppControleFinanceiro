@@ -72,3 +72,13 @@ test('bundle da planilha é JavaScript válido no HTML final',async()=>{
  assert.ok(scripts.length>=2);
  for(const script of scripts)assert.doesNotThrow(()=>new Script(script[1]));
 });
+
+test('centavos exatos perto do teto em CSV e XLSX, com sinal, formatação BR e erro acima do limite',()=>{
+ const data=[['8.723.456.789,12',872345678912],['8723456789.12',872345678912],['R$ 8.723.456.789,12',872345678912],['(8.723.456.789,12)',-872345678912],['+10.000.000.000,00',1000000000000],['-9999999999.99',-999999999999],['0000000.02',2],['-0,01',-1],['1.2',120],[8723456789.12,872345678912],[10000000000,1000000000000],[.1+.2,30]];
+ for(const [value,cents]of data)assert.equal(parseAmount(value),cents,String(value));
+ for(const value of ['10.000.000.000,01','-10000000000.01',10000000000.01,'8.723.456.789,123',8723456789.123,'8723456789.123','0000000000000000000000010000000000.01','9999999e2'])assert.throws(()=>parseAmount(value),undefined,String(value));
+ const rows=[['13/11/2025','Receita grande','Receita','8.723.456.789,12','Conta','Outros']];
+ const result=make(rows,{asOf:'2026-12-05'});
+ assert.equal(result.financialError,'');
+ assert.equal(result.transactions[0].amount,872345678912);
+});

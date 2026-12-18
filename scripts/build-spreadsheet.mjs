@@ -2,7 +2,7 @@ import {appIconSprite,iconRef} from '../lib/ui-icons.js';
 import {build} from 'esbuild';
 export async function withSpreadsheet(html){
  const result=await build({entryPoints:['lib/spreadsheet-browser.js'],bundle:true,write:false,format:'iife',globalName:'SpreadsheetImport',platform:'browser',target:['safari16','chrome100'],minify:true,legalComments:'inline'});
- const domain=await build({entryPoints:['lib/finance-domain.js'],bundle:true,write:false,format:'iife',globalName:'FinanceDomain',platform:'browser',target:['safari16','chrome100'],minify:true});
+ const domain=await build({entryPoints:['lib/finance-browser.js'],bundle:true,write:false,format:'iife',globalName:'FinanceDomain',platform:'browser',target:['safari16','chrome100'],minify:true});
  const planning=await build({entryPoints:['lib/planning-view.js'],bundle:true,write:false,format:'iife',globalName:'PlanningView',platform:'browser',target:['safari16','chrome100'],minify:true});
  const recurrence=await build({entryPoints:['lib/finance-recurrence.js'],bundle:true,write:false,format:'iife',globalName:'Recurrence',platform:'browser',target:['safari16','chrome100'],minify:true});
  const cards=await build({entryPoints:['lib/finance-cards.js'],bundle:true,write:false,format:'iife',globalName:'Cards',platform:'browser',target:['safari16','chrome100'],minify:true});

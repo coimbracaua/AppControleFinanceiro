@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {today,normalizeState,validate,totals,monthTotals} from '../lib/finance-domain.js';
 import worker from '../worker/index.js';
+import {validateStateChange} from '../lib/finance-history.js';
 import {withSpreadsheet} from './build-spreadsheet.mjs';
 import {runInNewContext} from 'node:vm';
 const asOf='2026-12-05',options={asOf};
@@ -111,4 +112,105 @@ test('backup grande indentado e compacto preservam dez mil movimentos',async()=>
  assert.deepEqual(await readBackup(new Blob([backupText(saved.data)]),10,{asOf:'2026-12-12'}),data);
  data.padding+='é';
  await assert.rejects(readBackup(new Blob([backupText(data)]),123),/4 MB/);
+});
+
+const reserveDayA='2025-01-10',reserveDayB='2025-01-15',reserveDayC='2025-01-20';
+const reserveFixture=(...transactions)=>({...base(),schemaVersion:2,transactions});
+const actualReserve=(id,type,amount,date,patch={})=>tx(id,type,amount,date,'realized',patch);
+const funding=()=>actualReserve('aporte','reserve',5000,reserveDayB);
+const draft=()=>actualReserve('resgate','withdraw',4000,reserveDayA);
+const lawful=()=>reserveFixture(funding(),actualReserve('resgate','withdraw',4000,reserveDayC));
+
+test('resgates retroativos são avaliados pela data efetiva, não pelo vencimento',()=>{
+ const before=reserveFixture(funding()),next=reserveFixture(funding(),{...draft(),date:reserveDayC});
+ assert.throws(()=>validateStateChange(before,next,options),/resgate sem saldo.*10\/01\/2025/);
+ assert.equal(validateStateChange(before,lawful(),options).transactions.length,2);
+});
+test('edição de valor, data, exclusão ou reversão de aporte não pode criar déficit no histórico',()=>{
+ const before=reserveFixture(actualReserve('early','reserve',5000,reserveDayA),draft(),funding());
+ for(const which of ['valor','data','exclusão','reversão']){
+  const next=structuredClone(before),early=next.transactions[0];
+  if(which==='valor')early.amount=3999;
+  else if(which==='data')early.realizedDate=reserveDayC;
+  else if(which==='exclusão')next.transactions.shift();
+  else Object.assign(early,{status:'planned',realizedDate:null,date:'2026-12-31'});
+  assert.throws(()=>validateStateChange(before,next,options),/resgate sem saldo/,which);
+ }
+ assert.equal(before.transactions[0].amount,5000);
+});
+test('histórico mede cada dia por conta e objetivo, sem compensar valores em outro vínculo',()=>{
+ const before=reserveFixture(funding());
+ before.accounts.push({id:'b',name:'Conta B',initial:50000});
+ before.goals.push({id:'g2',name:'Meta B',target:30000});
+ const elsewhere=[
+  actualReserve('other-bank','reserve',10000,reserveDayA,{account:'b'}),
+  actualReserve('other-goal','reserve',5000,reserveDayA,{goal:'g2'})
+ ];
+ const next={...before,transactions:[...before.transactions,...elsewhere,draft()]};
+ assert.throws(()=>validateStateChange(before,next,options),/resgate sem saldo/);
+});
+test('aportes e resgates no mesmo dia são líquidos, sem depender de ordem/id',async()=>{
+ const {goalInsights}=await import('../lib/finance-phase4.js');
+ const a=actualReserve('z-aporte','reserve',5000,reserveDayA),w=actualReserve('a-resgate','withdraw',4000,reserveDayA);
+ for(const items of [[w,a],[a,w]]){
+  const next=reserveFixture(...items);
+  validateStateChange(reserveFixture(),next,options);
+  assert.deepEqual(goalInsights(next,options)[0].history.map(x=>x.balance),[5000,1000]);
+ }
+});
+test('legado inválido continua exportável e permite edição alheia e reparo progressivo',async()=>{
+ const {backupText,readBackup}=await import('../lib/finance-domain.js');
+ const {goalInsights}=await import('../lib/finance-phase4.js');
+ const previous=reserveFixture(funding(),draft());
+ const original=structuredClone(previous);
+ assert.deepEqual(await readBackup(new Blob([backupText(previous)]),10,options),previous);
+ assert.equal(goalInsights(previous,options)[0].history[0].balance,-4000);
+ const other=structuredClone(previous);
+ other.transactions.push(tx('entrada','income',1000,reserveDayA,'realized'));
+ assert.equal(validateStateChange(previous,other,options),other);
+ const partial=structuredClone(other);partial.transactions[1].amount=1000;
+ assert.equal(validateStateChange(other,partial,options),partial);
+ assert.throws(()=>validateStateChange(partial,other,options),/resgate sem saldo/);
+ const fixed=structuredClone(partial);fixed.transactions[1].realizedDate=reserveDayB;
+ assert.equal(validateStateChange(partial,fixed,options),fixed);
+ assert.deepEqual(previous,original);
+ const v1={...previous,schemaVersion:1,transactions:previous.transactions.map(({status,realizedDate,...other})=>other)};
+ assert.equal(validateStateChange(v1,other,options),other);
+});
+test('legado não autoriza prolongar déficit com o mesmo pior saldo',()=>{
+ const old=reserveFixture(funding(),draft());
+ const beyond=reserveFixture({...funding(),realizedDate:reserveDayC},draft());
+ assert.throws(()=>validateStateChange(old,beyond,options),/resgate sem saldo.*15\/01\/2025/);
+});
+test('formulário valida transição antes do PUT, sem alterar estado em caso de rejeição',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const html=await readFile('app.html','utf8'),code=html.slice(html.indexOf('async function persist(next'),html.indexOf('function field('));
+ const state=reserveFixture(funding()),original=structuredClone(state);
+ let calls=0;
+ const persist=runInNewContext(code+'\npersist',{state,FinanceDomain:{normalizeState,validateStateChange},pendingSave:null,ready:true,busy:false,fetch(){calls++}});
+ await assert.rejects(()=>persist(reserveFixture(funding(),draft())),/resgate sem saldo/);
+ assert.equal(calls,0);
+ assert.deepEqual(state,original);
+});
+test('Worker não grava resgate retroativo, mas lê, mantém e corrige legado',async t=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const sql=new DatabaseSync(':memory:');t.after(()=>sql.close());
+ sql.exec('CREATE TABLE finance_state (user_id TEXT PRIMARY KEY,data TEXT NOT NULL,revision INTEGER NOT NULL)');
+ const DB={prepare(statement){return {bind(...args){const q=sql.prepare(statement);return {first:async()=>q.get(...args),run:async()=>({meta:q.run(...args)})}}}}};
+ const call=(method,data,revision)=>worker.fetch(new Request('https://finance.test/api/state',{method,headers:{origin:'https://finance.test','oai-authenticated-user-id':'sintetico'},...(method==='PUT'?{body:JSON.stringify({data,revision})}:{})}),{DB});
+ const put=(data,revision)=>call('PUT',data,revision),get=async()=>await (await call('GET')).json();
+ const old=reserveFixture(funding(),draft()),valid=reserveFixture(funding());
+ assert.equal((await put(old,0)).status,400);
+ assert.equal((await get()).revision,0);
+ assert.equal((await put(valid,0)).status,200);
+ const fail=await put(old,1);
+ assert.equal(fail.status,400);assert.match((await fail.json()).error,/resgate sem saldo/);
+ assert.deepEqual(await get(),{data:valid,revision:1});
+ assert.equal((await put(old,2)).status,409);
+ sql.prepare('UPDATE finance_state SET data=?').run(JSON.stringify(old)); // fixture that predates the rule
+ assert.deepEqual((await get()).data,old);
+ const other={...old,transactions:[...old.transactions,tx('entrada','income',500,reserveDayA,'realized')]};
+ assert.equal((await put(other,1)).status,200);
+ assert.equal((await put(valid,2)).status,200); // delete the bad withdrawal
+ assert.deepEqual(await get(),{data:valid,revision:3});
 });

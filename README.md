@@ -40,7 +40,7 @@ Cadastre uma conta com seu saldo inicial, adicione receitas e despesas e crie su
 | Aporte | Separa virtualmente um valor de uma conta para um objetivo |
 | Resgate | Libera o valor reservado no objetivo e na mesma conta de origem |
 
-Aportes e resgates não movimentam dinheiro no banco nem alteram o saldo total. Para gastar uma reserva, registre primeiro o resgate e depois a despesa. O servidor rejeita despesas que consumam o saldo reservado e resgates acima da alocação do objetivo na conta.
+Aportes e resgates não movimentam dinheiro no banco nem alteram o saldo total. Para gastar uma reserva, registre primeiro o resgate e depois a despesa. O servidor rejeita despesas que consumam o saldo reservado e resgates acima da alocação do objetivo na conta. Movimentos realizados da mesma data são avaliados juntos: uma edição ou exclusão não pode criar nem aumentar um saldo negativo no histórico da reserva naquela conta. Registros anteriores continuam disponíveis para consulta, exportação e correção.
 
 Os cartões de saldo mostram os valores acumulados de todos os lançamentos cadastrados, inclusive lançamentos com data futura. O mês selecionado filtra o extrato e o resultado mensal; não muda os saldos acumulados.
 

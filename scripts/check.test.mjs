@@ -83,3 +83,19 @@ test('API rejeita payloads financeiros malformados antes de preparar qualquer es
  }
  assert.equal(prepares,0);
 });
+
+test('edição concorrente com resgate continua protegida depois da leitura histórica',async()=>{
+ const previous=base();
+ previous.transactions.push(tx('reserve',100,{date:'2025-01-05'}));
+ const current=normalizeState(previous),next=normalizeState(previous);
+ next.transactions.push(tx('withdraw',100,{date:'2025-01-06',status:'realized',realizedDate:'2025-01-06'}));
+ const binds=[];
+ const env={DB:{prepare(sql){return {bind(...values){binds.push(values);return sql.startsWith('SELECT')
+  ?{first:async()=>({data:JSON.stringify(current),revision:1})}
+  :{run:async()=>({meta:{changes:0}})};}}}}};
+ const response=await worker.fetch(new Request('https://test/api/state',{method:'PUT',headers:{'oai-authenticated-user-id':'synthetic-cas',origin:'https://test'},body:JSON.stringify({data:next,revision:1})}),env);
+ assert.equal(response.status,409);
+ assert.equal(binds.length,2);
+ assert.deepEqual(binds[0],['synthetic-cas']);
+ assert.deepEqual(binds[1].slice(1),['synthetic-cas',1]);
+});
