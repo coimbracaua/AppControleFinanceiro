@@ -1,3 +1,4 @@
+import {startupMarkup} from './build-startup.mjs';
 import {iconMarkup} from '../lib/ui-icons.js';
 import {INSTALL_ORIGINS} from '../lib/pwa-diagnostics.js';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
@@ -27,9 +28,13 @@ function icon(size){
 export async function buildPwa(directory,html){
  await mkdir(directory+'/icons',{recursive:true});
  const inputs=await Promise.all(['manifest.webmanifest','offline.html','install.js','sw.js','install.css'].map(p=>readFile('pwa/'+p,'utf8')));
+ const openingIcon=icon(192),opening=startupMarkup(openingIcon);
+ if(html.includes('<!-- app-opening -->')){
+  html=html.replace('<!-- app-opening -->',()=>opening.head).replace(/<body(?: [^>]+)?>/,tag=>tag+opening.cover);
+ }
  const version=createHash('sha256').update(inputs.join('')+html+icon.toString()).digest('hex').slice(0,12);
  for(const [i,path]of ['manifest.webmanifest','offline.html','install.js','sw.js'].entries())await writeFile(directory+'/'+path,inputs[i].replaceAll('__VERSION__',version));
- for(const [name,size]of [['icon-192.png',192],['icon-512.png',512],['icon-maskable-512.png',512],['apple-touch-icon.png',180],['favicon-32.png',32]])await writeFile(directory+'/icons/'+name,icon(size));
+ for(const [name,size]of [['icon-192.png',192],['icon-512.png',512],['icon-maskable-512.png',512],['apple-touch-icon.png',180],['favicon-32.png',32]])await writeFile(directory+'/icons/'+name,size===192?openingIcon:icon(size));
  // A versioned URL bypasses older workers that cache /install.js by pathname.
  await writeFile(directory+'/install-'+version+'.js',inputs[2]);
  const head='<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Bolso"><meta name="mobile-web-app-capable" content="yes">';
