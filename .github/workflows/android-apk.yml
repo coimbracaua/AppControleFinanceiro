@@ -32,7 +32,7 @@ jobs:
           node-version: '24'
           cache: npm
       - name: Install web build dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Prepare Android SDK and icons
         run: |
           sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
