@@ -28,27 +28,44 @@ export function withVercelLogin(html){
 const accessPage=`<main id="access">
  <div class="access-card">
   <div class="landscape">
-   <div class="brand"><span aria-hidden="true">b.</span>bolso</div>
+   <div class="brand-row">
+    <div class="brand"><span aria-hidden="true">b.</span>bolso</div>
+    <button type="button" id="loginTheme" class="login-theme" aria-label="Tema: Sistema, alternar tema">Tema: Sistema</button>
+   </div>
    <svg viewBox="0 0 400 220" aria-hidden="true" preserveAspectRatio="none">
-    <circle cx="284" cy="95" r="42" fill="#e3efb5"/>
-    <path d="M0 120 Q70 65 198 126 T400 75 V220 H0" fill="#80ac91"/>
-    <path d="M0 160 Q110 180 222 115 T400 87 V220 H0" fill="#427d65"/>
-    <path d="M0 110 Q65 85 215 155 T400 123 V220 H0" fill="#183d33"/>
+    <circle class="hill-sun" cx="284" cy="95" r="42" fill="#e3efb5"/>
+    <path class="hill-1" d="M0 120 Q70 65 198 126 T400 75 V220 H0" fill="#80ac91"/>
+    <path class="hill-2" d="M0 160 Q110 180 222 115 T400 87 V220 H0" fill="#427d65"/>
+    <path class="hill-3" d="M0 110 Q65 85 215 155 T400 123 V220 H0" fill="#183d33"/>
    </svg>
   </div>
-  <div id="accessContent"><p role="status">Abrindo o Bolso…</p></div>
+  <div id="accessContent"><div class="access-loading" role="status" aria-live="polite"><p>Abrindo o Bolso…</p><div class="skeleton" aria-hidden="true"></div><div class="skeleton short" aria-hidden="true"></div></div></div>
  </div>
 </main>`;
 
 const accessStyle=`
 body.locked{margin:0;padding:0;background:var(--mint)}
+:root[data-theme=dark] body.locked{background:var(--bg)}
 body.locked>:not(#access){display:none!important}
 #access{display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:32px 20px;color:var(--ink)}
 .access-card{width:min(100%,900px);display:grid;grid-template-columns:45% 55%;overflow:hidden;border-radius:28px;background:var(--surface);box-shadow:0 18px 60px #0d38241a}
+:root[data-theme=dark] .access-card{border:1px solid var(--line);box-shadow:0 24px 64px #00000066}
 .landscape{position:relative;background:#245c4c;min-height:460px}
-.landscape .brand{position:relative;z-index:1;color:white;padding:40px;font-size:34px}
+:root[data-theme=dark] .landscape{background:#16181c}
+.brand-row{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:36px 28px 0 36px;flex-wrap:wrap}
+.landscape .brand{color:white;padding:0;font-size:34px}
 .landscape .brand span{background:#e3efb5;color:#183d33;display:grid;place-items:center;border-radius:14px;width:46px;height:46px;font-size:29px}
+:root[data-theme=dark] .landscape .brand span{background:var(--mint);color:var(--accent);border:1px solid #5c4c29}
+.login-theme{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.45);background:rgba(24,61,51,.55);color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+:root[data-theme=dark] .login-theme{border-color:#5c4c29;background:var(--mint);color:var(--accent)}
+.login-theme:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .landscape svg{position:absolute;bottom:0;width:100%;height:auto;display:block}
+:root[data-theme=dark] .landscape .hill-sun{fill:#d4a74a}
+:root[data-theme=dark] .landscape .hill-1{fill:#2c3037}
+:root[data-theme=dark] .landscape .hill-2{fill:#22252b}
+:root[data-theme=dark] .landscape .hill-3{fill:#181b20}
+.access-loading .skeleton{height:44px;margin-top:12px;border-radius:10px}
+.access-loading .skeleton.short{width:65%;height:20px}
 #accessContent{padding:clamp(32px,5vw,64px);align-self:center;min-width:0}
 #accessContent h1{font-size:clamp(26px,3vw,34px);letter-spacing:-1.2px;line-height:1.15;margin:0;color:var(--ink)}
 #accessContent p{margin:10px 0 26px;color:var(--muted);font-size:16px}
@@ -56,24 +73,38 @@ body.locked>:not(#access){display:none!important}
 .password-box{display:flex;border:1px solid var(--muted);border-radius:12px;overflow:hidden;background:var(--surface)}
 .password-box:focus-within{outline:3px solid var(--focus);outline-offset:3px}
 #access .password-box input{flex:1;min-width:0;border:none;background:transparent;color:inherit;font-size:16px;padding:14px;outline:none}
-#access .password-box button{background:transparent;color:var(--green);padding:0 12px;min-width:48px;display:grid;place-items:center}
+#access .password-box button{background:transparent;color:var(--accent);padding:0 12px;min-width:48px;display:grid;place-items:center}
 #access .password-box button:focus-visible{outline-offset:-4px}
 .password-box button[aria-pressed=false] path:last-child{display:none}
-#loginButton,#retryLogin{width:100%;min-height:50px;font-size:16px;border-radius:12px;margin-top:22px}
+#loginButton,#retryLogin{width:100%;min-height:50px;font-size:16px;border-radius:12px;margin-top:22px;background:var(--action-bg);color:var(--action-ink)}
+#loginNotice{display:block;color:var(--green);margin-top:12px;font-size:14px}
+#loginNotice:empty{margin:0}
 #loginError{display:block;color:var(--red);margin-top:12px}
 #loginError:empty{margin:0}
 @media(max-width:740px){
  #access{padding:0;background:#245c4c;align-items:stretch}
- .access-card{grid-template-columns:100%;grid-template-rows:minmax(190px,36dvh) 1fr;border-radius:0;background:none}
+ :root[data-theme=dark] #access{background:#16181c}
+ .access-card{grid-template-columns:100%;grid-template-rows:minmax(136px,24dvh) 1fr;border-radius:0;background:none;border:0;box-shadow:none}
  .landscape{min-height:0;overflow:hidden}
- .landscape .brand{padding:24px;font-size:30px}
- .landscape svg{height:min(56vw,100%);bottom:0}
- #accessContent{align-self:stretch;margin-top:-24px;position:relative;background:var(--surface);border-radius:28px 28px 0 0;padding:36px max(22px,calc((100vw - 420px)/2)) max(24px,env(safe-area-inset-bottom))}
+ .brand-row{padding:20px 18px 0}
+ .landscape .brand{padding:0;font-size:28px}
+ .landscape svg{height:min(44vw,100%);bottom:0}
+ #accessContent{align-self:stretch;margin-top:-20px;position:relative;background:var(--surface);border-radius:28px 28px 0 0;padding:28px max(22px,calc((100vw - 420px)/2)) max(24px,env(safe-area-inset-bottom))}
 }
-@media(max-height:620px) and (max-width:740px){.access-card{grid-template-rows:115px 1fr}.landscape svg{width:48%;right:0}}
+@media(max-height:620px) and (max-width:740px){.access-card{grid-template-rows:110px 1fr}.landscape svg{width:48%;right:0}}
 `;
 
 async function showLogin(){
+ const themeBtn=typeof document==='object'?document.getElementById?.('loginTheme'):null;
+ if(themeBtn&&!themeBtn.dataset.bound){
+  themeBtn.dataset.bound='true';
+  themeBtn.onclick=()=>{
+   const order=['system','dark','light'];
+   const next=order[(order.indexOf(uiPreferences.theme)+1)%order.length];
+   storePreferences({...uiPreferences,theme:next});
+  };
+ }
+ if(typeof applyTheme==='function')applyTheme();
  const r=await requestApp('/api/auth');
  const info=await r.json();
  if(!r.ok||typeof info.configured!=='boolean')throw Error('Acesso indisponível');
@@ -92,6 +123,7 @@ async function showLogin(){
   <form id="loginForm">
    ${field('password','Senha')}
    ${setup?field('confirmPassword','Confirme a senha'):''}
+   <span id="loginNotice" role="status"></span>
    <span id="loginError" role="alert"></span>
    <button id="loginButton" type="submit">${setup?'Criar senha e começar':'Entrar'}</button>
   </form>`;
@@ -118,14 +150,18 @@ async function showLogin(){
   e.preventDefault();
   if($('#loginButton').disabled)return;
   const password=$('#password').value;
-  const error=$('#loginError'),button=$('#loginButton');
+  const error=$('#loginError'),notice=$('#loginNotice'),button=$('#loginButton');
+  const label=button.textContent;
   error.textContent='';
+  if(notice)notice.textContent='';
   if(setup&&password!==$('#confirmPassword').value){
    error.textContent='As senhas não coincidem.';
    $('#confirmPassword').focus();
    return;
   }
   button.disabled=true;
+  button.setAttribute('aria-busy','true');
+  button.textContent=setup?'Criando senha…':'Entrando…';
   try{
    const response=await requestApp('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password,mode:setup?'setup':'login'})});
    if(response.status===429){
@@ -137,7 +173,7 @@ async function showLogin(){
    if(!response.ok){error.textContent=result.error||'Não foi possível entrar.';return}
    await load();
   }catch(err){error.textContent=err.message===offlineMessage?offlineMessage:'Não foi possível conectar. Tente novamente.'}
-  finally{button.disabled=Date.now()<lockedUntil}
+  finally{button.removeAttribute('aria-busy');button.textContent=label;button.disabled=Date.now()<lockedUntil}
  };
 }
 
