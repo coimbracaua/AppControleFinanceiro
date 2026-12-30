@@ -210,3 +210,7 @@ A [fase 5](docs/fase-5-analises-importacoes.md) implementa localmente indicadore
 A [fase6 — UX/UI](docs/fase-6-ux-mobile.md) implementa navegação aprovada, temas,
 personalização de indicadores, acessibilidade e refinamentos locais.
 Consulte o relatório para evidências e limites da homologação.
+
+## Evolução v2 (Fases 0 a G)
+
+O resumo técnico das melhorias implementadas localmente na branch `feat/roadmap-bolso-v2` (bundle unificado, CI, modo escuro Alternativa B, tela de login refinada, praticidade nos lançamentos, compras planejadas, reflexão opcional, planejamento mensal, ritmo/hábitos de consumo, retrospectiva anual e auditoria independente Sentinel/Argus) está em [fase 7 — evolução v2](docs/fase-7-evolucao-v2.md). Nenhuma dessas alterações foi publicada em produção ou integrada em `main`.
