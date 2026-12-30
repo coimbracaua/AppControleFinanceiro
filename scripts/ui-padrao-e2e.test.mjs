@@ -298,9 +298,9 @@ test('Padrão visual no Chrome',async t=>{
      await shot(name+'-vazio');
     }
     await go('insights');
-    assert.equal(await $('.insights-panels > section.panel').count(),7);
+    assert.equal(await $('.insights-panels > section.panel').count(),8);
     assert.equal(await $('.insights-panels .cards > :not(.card)').count(),0);
-    if(empty)assert.deepEqual(await $('#view .section-empty span').allInnerTexts(),['Nenhuma despesa realizada neste mês para acompanhar o ritmo.','Registre despesas realizadas para observar padrões e frequência.','Nenhuma despesa por categoria neste período.','Nenhuma meta cadastrada.','Nenhum fechamento registrado.']);
+    if(empty)assert.deepEqual(await $('#view .section-empty span').allInnerTexts(),['Nenhuma despesa realizada neste mês para acompanhar o ritmo.','Registre despesas realizadas para observar padrões e frequência.','Nenhum movimento realizado registrado em 2026.','Nenhuma despesa por categoria neste período.','Nenhuma meta cadastrada.','Nenhum fechamento registrado.']);
     await go('reconciliation');
     assert.equal(await $('.reconciliation-section .badge').count(),3);
     if(empty){
