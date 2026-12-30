@@ -79,6 +79,8 @@ test('C: spendingPace trata clamp de fim de mês, mês futuro, vazio e estorno l
  assert.equal(fut.dailyAverage,null);
  assert.equal(fut.previousSameDayTotal,null);
  assert.equal(fut.hasData,false);
+ const futHtml=renderInsights(s,'2026-05',{asOf:'2026-04-10'});
+ assert.ok(!futHtml.includes('Sem registros no mês anterior'));
 
  let neg=saveCard(base(),{id:'c2',name:'Card',account:'a1',limit:50000,closingDay:2,dueDay:5},{asOf:'2026-12-10'});
  neg=savePurchase(neg,{id:'cp2',cardId:'c2',description:'Estorno',category:'Outros',amount:3000,date:'2026-11-01',installments:1},{asOf:'2026-12-10'});

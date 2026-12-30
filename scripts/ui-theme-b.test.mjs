@@ -17,6 +17,9 @@ test('offline.html suporta prefers-color-scheme: dark com paleta Obsidiana/Doura
  assert.ok(offline.includes('#111315'));
  assert.ok(offline.includes('#d4a74a'));
  assert.ok(offline.includes('#f1f2f0'));
+ assert.ok(offline.includes('#52655b'));
+ assert.ok(!offline.includes('#6e7d73'));
+ assert.ok(!offline.includes('#7a8780'));
  const workerSrc=await readFile(new URL('../worker/index.js',import.meta.url),'utf8');
  for(const h of ["'X-Frame-Options':'DENY'","'Strict-Transport-Security'","'Referrer-Policy':'strict-origin-when-cross-origin'","'Permissions-Policy'"])assert.ok(workerSrc.includes(h),h);
 });

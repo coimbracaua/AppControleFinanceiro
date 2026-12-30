@@ -13,7 +13,8 @@ Consolidação local concluída em 30/12/2026 na branch `feat/roadmap-bolso-v2`,
 | **Fase E** | `aacb8e0` | **C — Ritmo de consumo** (`spendingPace` com acumulado diário realizado, 4 faixas semanais, previsto separado e comparação com mesmo ponto do mês anterior) e **D — Hábitos de consumo** (`spendingHabits` por volume/frequência/ticket médio, recorrências neutras na janela e resumo das reflexões avulsas). |
 | **Fase F** | `01d2156` | **F — Retrospectiva anual** (`annualRetrospective` e `annualReportText` com 12 meses, reservas por objetivo, comparação com ano anterior, destaques factuais, aviso explícito de ano parcial/em andamento e exportação em `.txt`). |
 | **Fase G** | `663ce07` | Auditoria independente final (**Sentinel + Argus**), rodada limpa completa de build e 38 arquivos de teste e documentação consolidada. |
-| **Hardening pós-auditoria** | *(pendente de commit)* | Correção dos 9 achados não bloqueadores (`G-01` a `G-09`) apontados pela auditoria Sentinel + Argus, com testes de regressão e roteiro de homologação. |
+| **Hardening pós-auditoria** | `c34acde` | Correção dos 9 achados não bloqueadores (`G-01` a `G-09`) apontados pela auditoria Sentinel + Argus, com testes de regressão e roteiro de homologação. |
+| **Ajustes Pré-Preview** | *(neste commit)* | Remoção de arquivo untracked acidental (`B-01`), correção da especificidade CSS dos chips no modo escuro (`A-01`), contraste AA de `pwa/offline.html` claro (`M-01`), tokens no gráfico `.planning-chart` (`M-02`) e rótulo de mês futuro em `spendingPace` (`B-02`). |
 
 ## Arquitetura e restrições preservadas
 

@@ -10,6 +10,7 @@ test('calendário mensal contém dias, seleção, horizonte e valores acessívei
  assert.equal((html.match(/data-planning-date=/g)||[]).length,31);
  assert.match(html,/data-planning-date="2026-12-05" aria-pressed="true"/);
  assert.match(html,/id="planningHorizon"/);assert.match(html,/Consultar valores de cada dia/);
+ assert.match(html,/stroke="var\(--green,#197554\)"/);assert.match(html,/stroke="var\(--focus,#9c5724\)"/);
  assert.match(html,/não garantias de recebimento/);
 });
 test('semana começa no domingo e dia apresenta somente data selecionada',()=>{

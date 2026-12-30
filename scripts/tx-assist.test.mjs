@@ -125,13 +125,16 @@ test('Fase C (G): chips, sugestão local, data unificada e confirmação rápida
   await page.click('[data-quick-type="expense"]');
   assert.equal(await page.locator('#fields [name=type]').inputValue(),'expense');
 
-  // Contraste dos chips ativos e ausência de overflow em 390px
+  // Contraste dos chips ativos/inativos, distinção visual e ausência de overflow em 390px
   const uiCheck=await page.evaluate(()=>{
-   const chip=getComputedStyle(document.querySelector('[data-quick-type="expense"]'));
-   return {bg:chip.backgroundColor,color:chip.color,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth};
+   const active=getComputedStyle(document.querySelector('[data-quick-type="expense"]'));
+   const inactive=getComputedStyle(document.querySelector('[data-quick-type="income"]'));
+   return {bg:active.backgroundColor,color:active.color,inactiveBg:inactive.backgroundColor,inactiveColor:inactive.color,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth};
   });
   assert.equal(uiCheck.overflow,false);
+  assert.notEqual(uiCheck.bg,uiCheck.inactiveBg);
   assert.ok(ratio(parseRgb(uiCheck.color),parseRgb(uiCheck.bg))>=4.5);
+  assert.ok(ratio(parseRgb(uiCheck.inactiveColor),parseRgb(uiCheck.inactiveBg))>=4.5);
 
   // Sugestão por regra + aplicação em 1 toque
   await page.fill('#fields [name=amount]','25.50');
