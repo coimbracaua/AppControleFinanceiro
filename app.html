@@ -166,6 +166,15 @@ details[open]>summary>.details-arrow{transform:translateY(-50%) rotate(0)}
 .section-empty{display:flex;align-items:center;gap:12px;background:var(--bg);padding:16px;border-radius:12px;color:var(--muted)}
 .insights-panels .cards{margin-block:18px}
 .insights-panels h2+p,.insights-panels h2+.section-empty{margin-top:12px}
+.pace-list,.habit-list{list-style:none;padding:0;margin:12px 0;display:grid;gap:10px}
+.pace-row{display:grid;gap:6px}
+.pace-meta{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+.pace-meta span{color:var(--muted)}
+.pace-track{height:8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.pace-fill{height:100%;border-radius:999px;background:var(--accent)}
+.habit-list li{padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);font-size:13px;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+[data-section=spending-pace] .table-wrap,[data-section=spending-habits] .table-wrap{overflow-x:auto;width:100%}
+[data-section=spending-habits] h3{margin:16px 0 8px;font-size:14px}
 .day-markers,.day-key{display:none}.day-today{margin-left:4px}
 @media(max-width:900px){
  .planning-calendar:is(.planning-month,.planning-week) button.planning-day{align-items:center;text-align:center;min-height:52px;padding:6px 0;gap:4px}
