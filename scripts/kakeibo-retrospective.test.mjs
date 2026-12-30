@@ -43,6 +43,7 @@ test('F: annualRetrospective consolida ano com estorno, reservas por objetivo, e
  assert.equal(r.isFutureYear,false);
  assert.equal(r.isPartialYear,true);
  assert.equal(r.monthsWithData,3);
+ assert.equal(r.monthsWithExpense,3);
  assert.equal(r.missingMonths.length,9);
  assert.ok(!r.missingMonths.includes('2026-01'));
  assert.ok(r.missingMonths.includes('2026-02'));

@@ -60,8 +60,18 @@ test('C: spendingPace trata clamp de fim de mês, mês futuro, vazio e estorno l
  ];
  const mar=spendingPace(s,'2026-03',{asOf:'2026-04-10'});
  assert.equal(mar.elapsedDays,31);
+ assert.equal(mar.previousHasData,true);
+ assert.equal(mar.previousCompareDays,28);
  assert.equal(mar.previousSameDayTotal,5000);
  assert.equal(mar.deltaSameDay,4000);
+ const marHtml=renderInsights(s,'2026-03',{asOf:'2026-04-10'});
+ assert.match(marHtml,/28 dias em 2026-02/);
+ const emptyPast=spendingPace(base(),'2025-05',{asOf:'2026-04-10'});
+ assert.equal(emptyPast.hasData,false);
+ assert.equal(emptyPast.dailyAverage,null);
+ assert.equal(emptyPast.previousHasData,false);
+ assert.equal(emptyPast.previousSameDayTotal,null);
+ assert.match(renderInsights(base(),'2025-05',{asOf:'2026-04-10'}),/Sem registros no mês anterior/);
 
  const fut=spendingPace(s,'2026-05',{asOf:'2026-04-10'});
  assert.equal(fut.isFutureMonth,true);
@@ -76,10 +86,22 @@ test('C: spendingPace trata clamp de fim de mês, mês futuro, vazio e estorno l
  neg=refundPaidPurchase(neg,{id:'rf2',purchaseId:'cp2',installmentNumber:1,mode:'cash',date:'2026-12-05',amount:3000,account:'a1'},{asOf:'2026-12-10'});
  const np=spendingPace(neg,'2026-12',{asOf:'2026-12-10'});
  assert.equal(np.totalRealized,-3000);
+ assert.equal(np.hasRefundAdjustment,true);
  assert.equal(np.weeks[0].share,null);
  assert.equal(np.peakDay,null);
  assert.equal(np.topWeek,null);
  assert.throws(()=>spendingPace(neg,'2026-13',{asOf:'2026-12-10'}));
+ // G-04: estorno reduz total líquido abaixo da semana 1 -> share fica null sem ultrapassar 100%
+ let part=saveCard(base(),{id:'c3',name:'Card',account:'a1',limit:50000,closingDay:2,dueDay:5},{asOf:'2026-12-20'});
+ part=savePurchase(part,{id:'cp3',cardId:'c3',description:'Estorno parcial',category:'Outros',amount:4000,date:'2026-11-01',installments:1},{asOf:'2026-12-20'});
+ part=payInvoice(part,part.transactions.find(t=>t.cardInvoiceId).id,'2026-11-06',{asOf:'2026-12-20'});
+ part=refundPaidPurchase(part,{id:'rf3',purchaseId:'cp3',installmentNumber:1,mode:'cash',date:'2026-12-12',amount:4000,account:'a1'},{asOf:'2026-12-20'});
+ part.transactions.push(tx('w1exp','expense',5000,'2026-12-03','realized'));
+ const pp=spendingPace(part,'2026-12',{asOf:'2026-12-20'});
+ assert.equal(pp.totalRealized,1000);
+ assert.equal(pp.weeks[0].amount,5000);
+ assert.equal(pp.weeks[0].share,null);
+ assert.match(renderInsights(part,'2026-12',{asOf:'2026-12-20'}),/Inclui estorno realizado no período/);
 });
 
 test('D: spendingHabits agrega categorias, recorrências neutras, reflexões e aviso de base parcial',()=>{

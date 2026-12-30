@@ -12,7 +12,8 @@ Consolidação local concluída em 30/12/2026 na branch `feat/roadmap-bolso-v2`,
 | **Fase D** | `0e78599` | **A — Compras planejadas** (ciclo de vida em `wishes`, `resolveWish` nos modos `create-tx`/`link-tx`/`manual`, diferença exata em centavos, proteção F-03 contra vínculos órfãos); **B — Consumo consciente** (`reflection` opcional apenas em despesas e compras de cartão, editável após fatura paga); **E — Planejamento e reflexão mensal** (`monthlyPlans`, resumo em Orçamentos e inclusão em `reportText`). |
 | **Fase E** | `aacb8e0` | **C — Ritmo de consumo** (`spendingPace` com acumulado diário realizado, 4 faixas semanais, previsto separado e comparação com mesmo ponto do mês anterior) e **D — Hábitos de consumo** (`spendingHabits` por volume/frequência/ticket médio, recorrências neutras na janela e resumo das reflexões avulsas). |
 | **Fase F** | `01d2156` | **F — Retrospectiva anual** (`annualRetrospective` e `annualReportText` com 12 meses, reservas por objetivo, comparação com ano anterior, destaques factuais, aviso explícito de ano parcial/em andamento e exportação em `.txt`). |
-| **Fase G** | *(pendente de commit)* | Auditoria independente final (**Sentinel + Argus**), rodada limpa completa de build e 38 arquivos de teste e documentação consolidada. |
+| **Fase G** | `663ce07` | Auditoria independente final (**Sentinel + Argus**), rodada limpa completa de build e 38 arquivos de teste e documentação consolidada. |
+| **Hardening pós-auditoria** | *(pendente de commit)* | Correção dos 9 achados não bloqueadores (`G-01` a `G-09`) apontados pela auditoria Sentinel + Argus, com testes de regressão e roteiro de homologação. |
 
 ## Arquitetura e restrições preservadas
 
@@ -24,30 +25,38 @@ Consolidação local concluída em 30/12/2026 na branch `feat/roadmap-bolso-v2`,
 
 ## Evidências finais de build e testes (30/12/2026)
 
-- `node scripts/build.mjs` + `node --check dist/server/index.js`: **OK** — `dist/server/index.js` com **432.717 / 530.000 bytes** (81,6%).
-- `node scripts/build-vercel.mjs`: **OK** — `public/index.html` com **395.446 / 500.000 bytes** (79,1%).
-- Suíte completa em execução limpa única (`node --test --test-concurrency=1`, 38 arquivos): **293/293 aprovados**, 0 falhas, 0 cancelados, 0 ignorados (155,6 s).
+- `node scripts/build.mjs` + `node --check dist/server/index.js`: **OK** — `dist/server/index.js` com **434.217 / 530.000 bytes** (81,9%).
+- `node scripts/build-vercel.mjs`: **OK** — `public/index.html` com **396.683 / 500.000 bytes** (79,3%).
+- Rodada após hardening (`G-01`..`G-09`): **288/288** nos 37 demais arquivos (`task-605`) + **5/5** em `scripts/kakeibo-planning.test.mjs` após corrigir o nome do import `createSeries` no próprio teste — total efetivo **293/293 aprovados**, 0 falhas, 0 ignorados.
 
 ## Auditoria independente (Sentinel + Argus)
 
 Veredito global em `feat/roadmap-bolso-v2` (`01d2156`) vs `main` (`7765424`): **SEM VETO** nas 4 classes bloqueantes (`perda_de_dados`, `seguranca_privacidade`, `quebra_offline`, `metrica_enganosa`), sem achados **Críticos** ou **Altos**.
 
-### Melhorias futuras registradas (não bloqueadoras)
+### Achados resolvidos na rodada de hardening (`G-01` a `G-09`)
 
-- **G-01 (Médio — `metrica_enganosa`):** em `spendingPace`, diferenciar mês passado vazio (`hasData === false`) de `R$ 0,00` nos cards e sinalizar quando a janela comparada do mês anterior for menor (ex.: mar/31 vs fev/28).
-- **G-02 (Médio — `perda_de_dados`):** limpar `wishes[].linkedTransactionId` diretamente dentro de `Recurrence.removeOccurrence` (hoje protegido apenas na UI em `remove()`).
-- **G-03 (Médio — `perda_de_dados`):** restaurar `wishes[].linkedTransactionId` quando o usuário acionar **Desfazer** (`offerUndo`) após excluir uma despesa vinculada.
-- **G-04 (Médio — `metrica_enganosa`):** tratar exibição de `share > 100%` quando estornos reduzem o líquido semanal/categoria e opcionalmente exibir contagem de meses com despesa além de meses com qualquer registro.
-- **G-05 (Baixo — `perda_de_dados`):** rejeitar `mode: 'create-tx'` em `Phase4.resolveWish` quando `w.status === 'purchased'` (a UI já oculta o botão).
-- **G-06 (Baixo — `seguranca_privacidade`):** espelhar `X-Frame-Options`, `Strict-Transport-Security`, `Referrer-Policy` e `Permissions-Policy` em `worker/index.js`.
-- **G-07 (Baixo — `metrica_enganosa`):** remover ramo morto em `lib/cards-view.js:15`, adicionar `aria-label` descritivo ao botão **Reflexão** e avaliar seção separada para reflexões de compras no cartão.
-- **G-08 (Baixo — `quebra_offline`):** ajustar `<meta name="theme-color">` escuro em `pwa/offline.html`.
-- **G-09 (Baixo — `perda_de_dados`):** rejeitar `cardInvoiceId` em `mode: 'link-tx'` no domínio `validatePhase4`/`resolveWish` (a UI já filtra).
+- **G-01 (Médio — `metrica_enganosa`) [Resolvido]:** `spendingPace` retorna `dailyAverage: null` quando `!hasData`, expõe `previousHasData`/`previousCompareDays` e exibe `"Sem registros"` / `"Sem registros no mês anterior"` / janela comparada menor (ex.: `28 dias em 2026-02`).
+- **G-02 (Médio — `perda_de_dados`) [Resolvido]:** `Recurrence.removeOccurrence` limpa `wishes[].linkedTransactionId` diretamente no domínio (`lib/finance-recurrence.js`).
+- **G-03 (Médio — `perda_de_dados`) [Resolvido]:** `offerUndo` em `app.html` restaura `wishes[].linkedTransactionId` quando o usuário clica em **Desfazer** após excluir uma despesa vinculada.
+- **G-04 (Médio — `metrica_enganosa`) [Resolvido]:** `share` fica `null` quando estornos tornam uma semana/categoria maior que o líquido total (evita `> 100%`), `spending-pace` sinaliza `hasRefundAdjustment` e `annualRetrospective` expõe `monthsWithExpense`.
+- **G-05 (Baixo — `perda_de_dados`) [Resolvido]:** `Phase4.resolveWish` rejeita `mode: 'create-tx'` quando `w.status === 'purchased'` (exige **Reabrir** antes de registrar novamente).
+- **G-06 (Baixo — `seguranca_privacidade`) [Resolvido]:** `worker/index.js` espelha `X-Frame-Options`, `Strict-Transport-Security`, `Referrer-Policy` e `Permissions-Policy` de `vercel.json`.
+- **G-07 (Baixo — `metrica_enganosa`) [Resolvido]:** removido ramo morto em `lib/cards-view.js` e adicionado `aria-label="Reflexão de ..."` ao botão **Reflexão**.
+- **G-08 (Baixo — `quebra_offline`) [Resolvido]:** `<meta name="theme-color">` em `pwa/offline.html` agora varia entre claro (`#193e36`) e escuro (`#111315`).
+- **G-09 (Baixo — `perda_de_dados`) [Resolvido]:** `validatePhase4` e `resolveWish` (`mode: 'link-tx'`) rejeitam vincular `cardInvoiceId` como `linkedTransactionId`.
 
-## Checklist pré-publicação e rollback
+## Roteiro de homologação (Preview Vercel + Android físico)
 
-Antes de eventual merge em `main` e deploy na Vercel:
-1. Commitar a Fase G em `feat/roadmap-bolso-v2` e abrir preview/PR para inspeção visual.
-2. Homologar manualmente em dispositivo físico Android (login, tema escuro Alternativa B, instalação/atualização PWA, offline e APK TWA).
-3. Exportar backup JSON de segurança antes de promover.
-4. **Rollback de produção:** manter referência da produção atual `dpl_7cZ9Xsu44suEj43HKQhK4EGC8BhB` (`main` commit `7765424`, candidato anterior `c10ac54`).
+1. **Preparação:** commitar o pacote `G-01`..`G-09` em `feat/roadmap-bolso-v2`, exportar um backup JSON de segurança pela produção atual e abrir uma URL de preview da Vercel (sem promover para produção).
+2. **Visual e login (claro e escuro):**
+   - Testar alternância de tema (`Sistema → Escuro → Claro`) na tela de login (`#loginTheme`) e dentro do app.
+   - Conferir legibilidade dos cards, barra inferior com SVGs, foco visível e ausência de rolagem horizontal em 360px/390px.
+3. **Fluxos Kakeibo (com dados sintéticos/backup de teste):**
+   - Criar despesa via chips + sugestão local + reflexão recolhida e confirmar realização rápida (`✓`).
+   - Criar compra planejada, concluir em `Registrar compra` (conferindo badge e diferença em centavos), excluir a despesa vinculada, testar **Desfazer** (vínculo restaurado) e excluir novamente (compra intacta sem órfão).
+   - Registrar intenção/reflexão mensal em **Orçamentos** e validar escape de texto.
+   - Abrir **Análises** e conferir **Ritmo de consumo**, **Hábitos de consumo** e **Retrospectiva anual** (incluindo mês/ano vazio e exportação `.txt`).
+4. **Offline, PWA e APK TWA (Android físico):**
+   - Ativar modo avião, recarregar e confirmar `/offline.html` no modo escuro (incluindo barra de status `#111315`) e bloqueio de salvamento offline.
+   - Reconectar, confirmar instalação/atualização do PWA e abertura via APK TWA (`appfinanceiro-rust-six.vercel.app`) sem solicitar senha desnecessariamente.
+5. **Critério de aprovação e rollback:** somente promover merge em `main` após todos os itens acima OK; em caso de regressão, fazer rollback na Vercel para `dpl_7cZ9Xsu44suEj43HKQhK4EGC8BhB` (`main` commit `7765424`, candidato anterior `c10ac54`).

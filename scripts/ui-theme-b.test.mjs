@@ -12,9 +12,13 @@ const ratio=(a,b)=>{const [l1,l2]=[lum(a),lum(b)].sort((x,y)=>y-x);return (l1+0.
 test('offline.html suporta prefers-color-scheme: dark com paleta Obsidiana/Dourado',async()=>{
  const offline=await readFile(new URL('../pwa/offline.html',import.meta.url),'utf8');
  assert.match(offline,/@media\(prefers-color-scheme:dark\)/);
+ assert.match(offline,/media="\(prefers-color-scheme: light\)" content="#193e36"/);
+ assert.match(offline,/media="\(prefers-color-scheme: dark\)" content="#111315"/);
  assert.ok(offline.includes('#111315'));
  assert.ok(offline.includes('#d4a74a'));
  assert.ok(offline.includes('#f1f2f0'));
+ const workerSrc=await readFile(new URL('../worker/index.js',import.meta.url),'utf8');
+ for(const h of ["'X-Frame-Options':'DENY'","'Strict-Transport-Security'","'Referrer-Policy':'strict-origin-when-cross-origin'","'Permissions-Policy'"])assert.ok(workerSrc.includes(h),h);
 });
 
 test('Fase B: Alternativa B escura, tema claro preservado, login refinado e SVGs na bottom-nav',async t=>{

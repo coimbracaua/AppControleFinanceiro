@@ -22,6 +22,7 @@ test('card view explains accounting and shows limits, invoice and purchase actio
  assert.match(html,/Limite comprometido/);assert.match(html,/Limite disponível/);
  assert.match(html,/Fechada/);assert.match(html,/20\/12\/2026/);
  assert.match(html,/data-edit-purchase="purchase"/);assert.match(html,/data-pay-invoice=/);
+ assert.match(html,/aria-label="Reflexão de Compra sintética"/);
  assert.match(html,/não é contabilizada duas vezes/);
 });
 test('card descriptions and action identifiers are escaped',()=>{

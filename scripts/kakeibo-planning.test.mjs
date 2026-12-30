@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {validate,totals,cleanReflection,statePayload,backupText,readBackup} from '../lib/finance-domain.js';
 import {saveCard,savePurchase,payInvoice,removePurchase,updatePurchaseReflection} from '../lib/finance-cards.js';
+import {createSeries,removeOccurrence} from '../lib/finance-recurrence.js';
 import {saveWish,resolveWish,wishSummary,saveMonthlyPlan,monthlyPlanSummary,removePlan} from '../lib/finance-phase4.js';
 import {reportText} from '../lib/finance-insights.js';
 import {renderBudgets,renderWishes} from '../lib/phase4-view.js';
@@ -58,6 +59,23 @@ test('A: ciclo de vida completo, três modos de conclusão e diferença em centa
  assert.equal(wishSummary(created,o)[0].difference,1250);
  assert.equal(totals(created,o).total,totals(s,o).total-31250);
  assert.throws(()=>resolveWish(s,'w1',{status:'purchased',mode:'create-tx',account:'a1',actualAmount:50000,resolvedDate:asOf},o),/insuficiente|reserva/i);
+ // G-05: não permite create-tx duplicado quando já purchased
+ assert.throws(()=>resolveWish(created,'w1',{status:'purchased',mode:'create-tx',account:'a1',actualAmount:1000,resolvedDate:asOf},o),/concluída/);
+ // G-09: rejeita vincular pagamento de fatura como linkedTransactionId
+ let withInv=saveCard(s,{id:'ci',name:'Card',account:'a1',limit:50000,closingDay:5,dueDay:15},o);
+ withInv=savePurchase(withInv,{id:'cpi',cardId:'ci',description:'Compra',category:'Outros',amount:1000,date:'2026-12-01',installments:1},o);
+ const invId=withInv.transactions.find(t=>t.cardInvoiceId).id;
+ withInv=payInvoice(withInv,invId,'2026-12-06',o);
+ assert.throws(()=>resolveWish(withInv,'w1',{status:'purchased',mode:'link-tx',transactionId:invId},o),/despesa realizada/);
+ // G-02: Recurrence.removeOccurrence limpa linkedTransactionId
+ let rec=createSeries(saveWish(base(),wishInput(),o),{id:'rec1',type:'expense',description:'Aluguel',category:'Moradia',account:'a1',amount:10000,startDate:'2026-12-01',frequency:'monthly',count:2},o);
+ const occ=rec.transactions.find(t=>t.recurrenceId==='rec1'&&t.occurrenceIndex===0);
+ occ.status='realized';occ.realizedDate='2026-12-01';
+ rec=resolveWish(rec,'w1',{status:'purchased',mode:'link-tx',transactionId:occ.id},o);
+ const recAfter=removeOccurrence(rec,occ.id,o);
+ assert.equal(recAfter.wishes[0].status,'purchased');
+ assert.equal(recAfter.wishes[0].linkedTransactionId,null);
+ validate(recAfter,o);
 });
 
 test('A: validação rejeita vínculos inválidos/mútuos e exclusão preserva compra sem órfão',()=>{
@@ -258,6 +276,18 @@ test('Fase D E2E (A/B/E): reflexão recolhida, compra planejada concluída/desvi
   if(width<1000){await page.click('.bottom-nav [data-page="more"]');await page.click('#view [data-page="transactions"]')}
   else await page.click('.desktop-nav [data-page="transactions"]');
   await page.waitForSelector(`[data-delete-tx="${linkedTxId}"]`);
+  await page.click(`[data-delete-tx="${linkedTxId}"]`);
+  await page.waitForSelector('#confirmDialog[open]');
+  await page.click('#confirmYes');
+  await page.waitForSelector('#confirmDialog',{state:'hidden'});
+  await page.waitForSelector('#undoTx');
+  assert.equal(state.wishes[0].status,'purchased');
+  assert.equal(state.wishes[0].linkedTransactionId,null);
+  // G-03: Desfazer restaura transação e vínculo no desejo
+  await page.click('#undoTx');
+  await page.waitForSelector(`[data-delete-tx="${linkedTxId}"]`);
+  assert.equal(state.wishes[0].linkedTransactionId,linkedTxId);
+  // Excluir novamente para seguir o fluxo
   await page.click(`[data-delete-tx="${linkedTxId}"]`);
   await page.waitForSelector('#confirmDialog[open]');
   await page.click('#confirmYes');
