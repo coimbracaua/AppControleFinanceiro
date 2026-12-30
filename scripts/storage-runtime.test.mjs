@@ -7,6 +7,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {withNeonFinance} from '../lib/neon-storage.js';
 import {createTransferPlan,executeTransferPlan} from '../lib/finance-transfer.js';
+import {createBlobStore,BlobStorageError} from '../lib/vercel-storage.js';
 
 const DATA={schemaVersion:2,accounts:[{id:'a',name:'Conta sintética',initial:10000}],goals:[],transactions:[]};
 function fixture(){
@@ -15,9 +16,9 @@ function fixture(){
  return {docs,calls,blob};
 }
 const preview=id=>({VERCEL_ENV:'preview',FINANCE_ENV_ID:id,VERCEL_BRANCH_URL:`${id}.vercel.app`});
-async function request(app,host,route='state',method='GET',body=null,cookie=null){
+async function request(app,host,route='state',method='GET',body=null,cookie=null,extraHeaders={}){
  const res={headers:{},setHeader(k,v){this.headers[k]=v},end(v){this.json=JSON.parse(v)}};
- await app({method,body,headers:{host,origin:`https://${host}`,...(cookie?{cookie}:{})}},res,route);return res;
+ await app({method,body,headers:{host,origin:`https://${host}`,...(cookie?{cookie}:{}),...extraHeaders}},res,route);return res;
 }
 async function setup(app,host){
  const response=await request(app,host,'auth','POST',{mode:'setup',password:'senha-sintetica-somente-teste'});
@@ -138,4 +139,175 @@ test('abas autenticadas antigas não sobrescrevem dados após ida ou rollback',a
  for(const oldRevision of [1,2,3,4])assert.equal((await request(blobApp,host,'state','PUT',{data:DATA,revision:oldRevision},cookie)).statusCode,409);
  const after=await request(blobApp,host,'state','GET',null,cookie);
  assert.equal(after.json.data.accounts[0].initial,25000);assert.equal(after.json.revision,5);
+});
+
+class FakeNotFoundError extends Error {}
+class FakePreconditionFailedError extends Error {}
+
+function jsonStream(value){
+ return new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}}).body;
+}
+
+test('createBlobStore lê ETag canônico via head antes de get e ignora ETag fraco/vazio do get',async()=>{
+ for(const edgeEtag of ['W/"weak-edge-etag"','']){
+  const order=[];
+  const store=createBlobStore({
+   NotFoundError:FakeNotFoundError,
+   PreconditionFailedError:FakePreconditionFailedError,
+   async headBlob(path){order.push(`head:${path}`);return {etag:'"strong-canonical-etag"'}},
+   async getBlob(path,opts){
+    order.push(`get:${path}`);
+    assert.deepEqual(opts,{access:'private',useCache:false});
+    return {stream:jsonStream({ok:true}),blob:{etag:edgeEtag}};
+   },
+   async putBlob(){throw Error('não deve gravar neste teste')}
+  });
+  const doc=await store.read('finance/owner.json');
+  assert.deepEqual(order,['head:finance/owner.json','get:finance/owner.json']);
+  assert.deepEqual(doc,{value:{ok:true},etag:'"strong-canonical-etag"'});
+ }
+});
+
+test('createBlobStore retorna null em NotFoundError sem chamar get e se get retornar null',async()=>{
+ let getCalls=0;
+ const missing=createBlobStore({
+  NotFoundError:FakeNotFoundError,
+  PreconditionFailedError:FakePreconditionFailedError,
+  async headBlob(){throw new FakeNotFoundError('missing')},
+  async getBlob(){getCalls++;return null},
+  async putBlob(){throw Error('unexpected')}
+ });
+ assert.equal(await missing.read('finance/owner.json'),null);
+ assert.equal(getCalls,0);
+
+ const vanished=createBlobStore({
+  NotFoundError:FakeNotFoundError,
+  PreconditionFailedError:FakePreconditionFailedError,
+  async headBlob(){return {etag:'"etag-1"'}},
+  async getBlob(){return null},
+  async putBlob(){throw Error('unexpected')}
+ });
+ assert.equal(await vanished.read('finance/owner.json'),null);
+});
+
+test('createBlobStore lança BlobStorageError quando head retorna etag vazio ou falha inesperada',async()=>{
+ const emptyEtag=createBlobStore({
+  NotFoundError:FakeNotFoundError,
+  PreconditionFailedError:FakePreconditionFailedError,
+  async headBlob(){return {etag:''}},
+  async getBlob(){throw Error('não deve chamar get sem etag forte')},
+  async putBlob(){throw Error('unexpected')}
+ });
+ await assert.rejects(()=>emptyEtag.read('finance/owner.json'),BlobStorageError);
+
+ const failedHead=createBlobStore({
+  NotFoundError:FakeNotFoundError,
+  PreconditionFailedError:FakePreconditionFailedError,
+  async headBlob(){throw Error('rede indisponível')},
+  async getBlob(){throw Error('unexpected')},
+  async putBlob(){throw Error('unexpected')}
+ });
+ await assert.rejects(()=>failedHead.read('finance/owner.json'),BlobStorageError);
+});
+
+test('createBlobStore aplica allowOverwrite/ifMatch corretamente e preserva conflitos',async()=>{
+ const puts=[];
+ const store=createBlobStore({
+  NotFoundError:FakeNotFoundError,
+  PreconditionFailedError:FakePreconditionFailedError,
+  async headBlob(){return {etag:'"e1"'}},
+  async getBlob(){return null},
+  async putBlob(path,body,opts){puts.push({path,body,opts});return {etag:'"e2"'}}
+ });
+ await store.write('finance/owner.json',{a:1},null);
+ await store.write('finance/owner.json',{a:2},'"etag-forte"');
+ assert.deepEqual(puts[0].opts,{access:'private',contentType:'application/json',addRandomSuffix:false,allowOverwrite:false});
+ assert.equal('ifMatch' in puts[0].opts,false);
+ assert.deepEqual(puts[1].opts,{access:'private',contentType:'application/json',addRandomSuffix:false,allowOverwrite:true,ifMatch:'"etag-forte"'});
+
+ for(const err of [new FakePreconditionFailedError('412'),new Error('This blob already exists')]){
+  const conflictStore=createBlobStore({
+   NotFoundError:FakeNotFoundError,
+   PreconditionFailedError:FakePreconditionFailedError,
+   async headBlob(){return {etag:'"e1"'}},
+   async getBlob(){return null},
+   async putBlob(){throw err}
+  });
+  assert.equal(conflictStore.conflict(err),true);
+  await assert.rejects(()=>conflictStore.write('finance/owner.json',{a:3},'"etag-forte"'),caught=>caught===err);
+ }
+
+ const brokenStore=createBlobStore({
+  NotFoundError:FakeNotFoundError,
+  PreconditionFailedError:FakePreconditionFailedError,
+  async headBlob(){return {etag:'"e1"'}},
+  async getBlob(){return null},
+  async putBlob(){throw new Error('erro inesperado de transporte')}
+ });
+ assert.equal(brokenStore.conflict(new Error('erro inesperado de transporte')),false);
+ await assert.rejects(()=>brokenStore.write('finance/owner.json',{a:3},'"etag-forte"'),BlobStorageError);
+});
+
+test('createApp com createBlobStore permite edições manuais após importação mesmo com ETag fraco no get',async()=>{
+ const docs=new Map();
+ let version=0;
+ let forceNextPutConflict=false;
+ const store=createBlobStore({
+  NotFoundError:FakeNotFoundError,
+  PreconditionFailedError:FakePreconditionFailedError,
+  async headBlob(path){
+   const doc=docs.get(path);
+   if(!doc)throw new FakeNotFoundError('not found');
+   return {etag:doc.etag};
+  },
+  async getBlob(path,opts){
+   assert.deepEqual(opts,{access:'private',useCache:false});
+   const doc=docs.get(path);
+   if(!doc)return null;
+   return {stream:jsonStream(doc.value),blob:{etag:'W/"compressed-edge-etag"'}};
+  },
+  async putBlob(path,body,opts){
+   const current=docs.get(path);
+   if(forceNextPutConflict){forceNextPutConflict=false;throw new FakePreconditionFailedError('412')}
+   if(opts.allowOverwrite){
+    if(!current||current.etag!==opts.ifMatch)throw new FakePreconditionFailedError('412');
+   }else if(current){
+    throw new Error('Vercel Blob: This blob already exists');
+   }
+   const etag=`"canonical-${++version}"`;
+   docs.set(path,{value:JSON.parse(body),etag});
+   return {etag};
+  }
+ });
+ const host='preview-test.vercel.app';
+ const app=createApp(store,{setupHost:host});
+ const cookie=await setup(app,host);
+
+ const imported=structuredClone(DATA);
+ imported.transactions=[{id:'t1',type:'income',status:'realized',account:'a',category:'Salário',description:'Salário',amount:500000,date:'2026-01-15',realizedDate:'2026-01-15'}];
+ const impRes=await request(app,host,'state','PUT',{data:imported,revision:0},cookie,{'x-bolso-import':'save'});
+ assert.equal(impRes.statusCode,200);
+ assert.equal(impRes.json.revision,1);
+
+ const afterAccount=structuredClone(imported);
+ afterAccount.accounts.push({id:'b',name:'Carteira',initial:5000});
+ const res2=await request(app,host,'state','PUT',{data:afterAccount,revision:1},cookie);
+ assert.equal(res2.statusCode,200);
+ assert.equal(res2.json.revision,2);
+
+ const afterGoal=structuredClone(afterAccount);
+ afterGoal.goals.push({id:'g1',name:'Reserva',reason:'Segurança',target:100000,deadline:'',icon:'◎',emergency:false,essentialMonthly:0});
+ const res3=await request(app,host,'state','PUT',{data:afterGoal,revision:2},cookie);
+ assert.equal(res3.statusCode,200);
+ assert.equal(res3.json.revision,3);
+
+ forceNextPutConflict=true;
+ const conflictRes=await request(app,host,'state','PUT',{data:afterGoal,revision:3},cookie);
+ assert.equal(conflictRes.statusCode,409);
+
+ const fetched=await request(app,host,'state','GET',null,cookie);
+ assert.equal(fetched.statusCode,200);
+ assert.equal(fetched.json.revision,3);
+ assert.equal(fetched.json.data.accounts.length,2);
+ assert.equal(fetched.json.data.goals.length,1);
 });
