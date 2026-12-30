@@ -16,7 +16,8 @@ Consolidação local concluída em 30/12/2026 na branch `feat/roadmap-bolso-v2`,
 | **Hardening pós-auditoria** | `c34acde` | Correção dos 9 achados não bloqueadores (`G-01` a `G-09`) apontados pela auditoria Sentinel + Argus, com testes de regressão e roteiro de homologação. |
 | **Ajustes Pré-Preview** | `cdb1f5b` | Remoção de arquivo untracked acidental (`B-01`), correção da especificidade CSS dos chips no modo escuro (`A-01`), contraste AA de `pwa/offline.html` claro (`M-01`), tokens no gráfico `.planning-chart` (`M-02`) e rótulo de mês futuro em `spendingPace` (`B-02`). |
 | **Fix Vercel Blob ETag** | `ba3437e` | Obtenção do ETag canônico via `head()` antes de `get()` em `lib/vercel-storage.js`, eliminando HTTP 409 espúrio em edições manuais após importação (preservando CAS estrito). |
-| **Evolução UX/UI** | *(neste commit)* | Simplificação de textos dos quadros e modais, centralização documental em **Conciliação e regras** (`#guide-reconciliation`, `#guide-rules`, `.guide-nav`, `data-guide`/`data-jump`, `Desfazer importação`), padronização de microinterações (`aria-busy`, `withButtonBusy`, `flashButtonState`, `#toast.is-success/.is-error`, hover escuro, `button:disabled` `not-allowed`, `#view.page-enter`, `.planning-day.selected` sem shift, `prefers-reduced-motion`). |
+| **Evolução UX/UI** | `c2f9829` | Simplificação de textos dos quadros e modais, centralização documental em **Conciliação e regras** (`#guide-reconciliation`, `#guide-rules`, `.guide-nav`, `data-guide`/`data-jump`, `Desfazer importação`), padronização de microinterações (`aria-busy`, `withButtonBusy`, `flashButtonState`, `#toast.is-success/.is-error`, hover escuro, `button:disabled` `not-allowed`, `#view.page-enter`, `.planning-day.selected` sem shift, `prefers-reduced-motion`). |
+| **Experiência Mobile** | *(neste commit)* | Auditoria e evolução mobile exclusiva em `app.html` (`360×800`, `375×812`, `390×844`, `412×915`): safe areas reais e `gap` na `bottom-nav`, topo compacto (`493px → 368px`), grid KPI 2 cols com destaque `Disponível` no topo (`order: -1`) e fechamento simétrico, **Bottom Sheets** com `16px` anti-zoom iOS, chips horizontais roláveis com altura garantida, filtros em 2 colunas, barra flex nas ações `.record-list`, gráficos ajustados e `scripts/ui-mobile-e2e.test.mjs`. |
 
 ## Arquitetura e restrições preservadas
 
@@ -28,9 +29,9 @@ Consolidação local concluída em 30/12/2026 na branch `feat/roadmap-bolso-v2`,
 
 ## Evidências finais de build e testes (30/12/2026)
 
-- `node scripts/build.mjs` + `node --check dist/server/index.js`: **OK** — `dist/server/index.js` com **446.798 / 530.000 bytes** (84,3%). *(Artefato restaurado localmente via `git checkout -- dist/server/index.js` para não versionar `dist/` nesta entrega.)*
-- `node scripts/build-vercel.mjs`: **OK** — `public/index.html` com **409.229 / 500.000 bytes** (81,8%).
-- Suíte completa (`npm test`, 39 arquivos incluindo `scripts/ui-ux-evolution.test.mjs`): **299/299 aprovados**, 0 falhas, 0 cancelados, 0 ignorados (`125,96 s`).
+- `node scripts/build.mjs` + `node --check dist/server/index.js`: **OK** — `dist/server/index.js` com **453.556 / 530.000 bytes** (85,6%). *(Artefato restaurado localmente via `git checkout -- dist/server/index.js` para não versionar `dist/` nesta entrega.)*
+- `node scripts/build-vercel.mjs`: **OK** — `public/index.html` com **415.987 / 500.000 bytes** (83,2%).
+- Suíte completa (`npm test`, **40 arquivos** incluindo `scripts/ui-ux-evolution.test.mjs` e `scripts/ui-mobile-e2e.test.mjs`): **300/300 aprovados**, 0 falhas, 0 cancelados, 0 ignorados (`228,08 s`). Revalidação UI/mobile após ajustes finos (`M-01`, `M-02`, `D-01`..`D-03`): **24/24 aprovados** (`ui-mobile-e2e`, `ui-ux-evolution`, `a11y-axe`, `ui-theme-b`, `login-e2e`, `ui-padrao-e2e`).
 
 ## Auditoria independente (Sentinel + Argus)
 
