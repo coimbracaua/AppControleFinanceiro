@@ -14,7 +14,9 @@ Consolidação local concluída em 30/12/2026 na branch `feat/roadmap-bolso-v2`,
 | **Fase F** | `01d2156` | **F — Retrospectiva anual** (`annualRetrospective` e `annualReportText` com 12 meses, reservas por objetivo, comparação com ano anterior, destaques factuais, aviso explícito de ano parcial/em andamento e exportação em `.txt`). |
 | **Fase G** | `663ce07` | Auditoria independente final (**Sentinel + Argus**), rodada limpa completa de build e 38 arquivos de teste e documentação consolidada. |
 | **Hardening pós-auditoria** | `c34acde` | Correção dos 9 achados não bloqueadores (`G-01` a `G-09`) apontados pela auditoria Sentinel + Argus, com testes de regressão e roteiro de homologação. |
-| **Ajustes Pré-Preview** | *(neste commit)* | Remoção de arquivo untracked acidental (`B-01`), correção da especificidade CSS dos chips no modo escuro (`A-01`), contraste AA de `pwa/offline.html` claro (`M-01`), tokens no gráfico `.planning-chart` (`M-02`) e rótulo de mês futuro em `spendingPace` (`B-02`). |
+| **Ajustes Pré-Preview** | `cdb1f5b` | Remoção de arquivo untracked acidental (`B-01`), correção da especificidade CSS dos chips no modo escuro (`A-01`), contraste AA de `pwa/offline.html` claro (`M-01`), tokens no gráfico `.planning-chart` (`M-02`) e rótulo de mês futuro em `spendingPace` (`B-02`). |
+| **Fix Vercel Blob ETag** | `ba3437e` | Obtenção do ETag canônico via `head()` antes de `get()` em `lib/vercel-storage.js`, eliminando HTTP 409 espúrio em edições manuais após importação (preservando CAS estrito). |
+| **Evolução UX/UI** | *(neste commit)* | Simplificação de textos dos quadros e modais, centralização documental em **Conciliação e regras** (`#guide-reconciliation`, `#guide-rules`, `.guide-nav`, `data-guide`/`data-jump`, `Desfazer importação`), padronização de microinterações (`aria-busy`, `withButtonBusy`, `flashButtonState`, `#toast.is-success/.is-error`, hover escuro, `button:disabled` `not-allowed`, `#view.page-enter`, `.planning-day.selected` sem shift, `prefers-reduced-motion`). |
 
 ## Arquitetura e restrições preservadas
 
@@ -26,9 +28,9 @@ Consolidação local concluída em 30/12/2026 na branch `feat/roadmap-bolso-v2`,
 
 ## Evidências finais de build e testes (30/12/2026)
 
-- `node scripts/build.mjs` + `node --check dist/server/index.js`: **OK** — `dist/server/index.js` com **434.217 / 530.000 bytes** (81,9%).
-- `node scripts/build-vercel.mjs`: **OK** — `public/index.html` com **396.683 / 500.000 bytes** (79,3%).
-- Rodada após hardening (`G-01`..`G-09`): **288/288** nos 37 demais arquivos (`task-605`) + **5/5** em `scripts/kakeibo-planning.test.mjs` após corrigir o nome do import `createSeries` no próprio teste — total efetivo **293/293 aprovados**, 0 falhas, 0 ignorados.
+- `node scripts/build.mjs` + `node --check dist/server/index.js`: **OK** — `dist/server/index.js` com **446.798 / 530.000 bytes** (84,3%). *(Artefato restaurado localmente via `git checkout -- dist/server/index.js` para não versionar `dist/` nesta entrega.)*
+- `node scripts/build-vercel.mjs`: **OK** — `public/index.html` com **409.229 / 500.000 bytes** (81,8%).
+- Suíte completa (`npm test`, 39 arquivos incluindo `scripts/ui-ux-evolution.test.mjs`): **299/299 aprovados**, 0 falhas, 0 cancelados, 0 ignorados (`125,96 s`).
 
 ## Auditoria independente (Sentinel + Argus)
 
