@@ -43,8 +43,8 @@
 .insights-head{flex-wrap:wrap}.insights-head .actions{flex-wrap:wrap;max-width:100%;min-width:0}
 
 /* Phase 6: identity-preserving, responsive UI foundations. */
-:root{--muted:#52655b;--surface:#fff;--surface-2:#edf3e6;--red:#a83d34;--focus:#805511;--accent:var(--green);--action-bg:var(--green);--action-ink:#fff;color-scheme:light}
-:root[data-theme=dark]{--green:#7cc9a0;--dark:#16191d;--mint:#292418;--bg:#111315;--surface:#1a1d20;--surface-2:#23262b;--ink:#f1f2f0;--muted:#adb3b8;--line:#3a3f45;--red:#f7a89e;--focus:#f2c96b;--accent:#e6be6a;--action-bg:#d4a74a;--action-ink:#111315;color-scheme:dark}
+:root{--muted:#52655b;--surface:#fff;--surface-2:#edf3e6;--red:#a83d34;--focus:#805511;--accent:var(--green);--action-bg:var(--green);--action-ink:#fff;--tx-confirm:#1d6b4c;--tx-confirm-bg:#e5f3eb;--tx-amber:#8a5b00;--tx-amber-bg:#fdf3d7;--tx-danger:#b5382e;--tx-danger-bg:#fdebe8;color-scheme:light}
+:root[data-theme=dark]{--green:#7cc9a0;--dark:#16191d;--mint:#292418;--bg:#111315;--surface:#1a1d20;--surface-2:#23262b;--ink:#f1f2f0;--muted:#adb3b8;--line:#3a3f45;--red:#f7a89e;--focus:#f2c96b;--accent:#e6be6a;--action-bg:#d4a74a;--action-ink:#111315;--tx-confirm:#7cc9a0;--tx-confirm-bg:#1b2e24;--tx-amber:#e6be6a;--tx-amber-bg:#2b2416;--tx-danger:#f7a89e;--tx-danger-bg:#3a1f1e;color-scheme:dark}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .skip-link{position:fixed;top:-100px;left:12px;z-index:100;padding:12px;background:var(--surface);color:var(--ink)}.skip-link:focus{top:12px}
 :focus-visible{outline:3px solid var(--focus);outline-offset:3px}#title:focus{outline:none}
@@ -99,7 +99,7 @@ button.guide-link{display:inline-flex;align-items:center;padding:0 6px;min-heigh
 @media(max-width:480px){.app-header{gap:10px}.brand small{display:none}.theme-control{min-width:0;width:144px}.theme-control select{width:100%;padding-inline:5px}.formgrid,.module-grid{grid-template-columns:1fr}.formgrid>.wide{grid-column:auto}.modal{padding:20px}.cards{grid-template-columns:1fr}.heading h1{font-size:25px}.panelhead{align-items:flex-start}.panelhead .actions>*{flex:1 1 120px}.overview-tools .actions{width:100%}.overview-tools .actions>*{flex:1 1 120px}.filters{flex-wrap:wrap}.filters>*{flex:1 1 100%;min-width:0}.footer{font-size:11px}.skeleton-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:no-preference){.skeleton{animation:loading-pulse 1.2s ease-in-out infinite alternate}@keyframes loading-pulse{to{opacity:.45}}}
 :root[data-theme=dark] #view button[data-page]:not(.text):not(.secondary):not(.module-links button){background:var(--action-bg);color:var(--action-ink)}
-.ui-tooltip{position:fixed;z-index:10000;max-width:min(22rem,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overflow-wrap:anywhere;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:13px;line-height:1.4}.touch-label{display:none}@media(hover:none),(any-pointer:coarse),(max-width:760px){.touch-label{display:block;font-size:11px;line-height:1.2}.install-control{padding:2px;width:50px}button.text[aria-label]{white-space:normal}}
+.ui-tooltip{position:fixed;z-index:10000;max-width:min(22rem,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;overflow-wrap:anywhere;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:13px;line-height:1.4}.touch-label{display:none}@media(hover:none),(any-pointer:coarse),(max-width:760px){.touch-label{display:block;font-size:11px;line-height:1.2}button.text[aria-label]{white-space:normal}}
 input:not([type=checkbox]):not([type=radio]),select,textarea,.install-control{border-color:var(--muted)}
 .password-row{display:flex;align-items:center;gap:6px}.password-row input{min-width:0;flex:1}#passwordStrength{display:block;color:var(--muted);font-size:13px;margin-top:6px}
 #connection:not([hidden]) + #status.error{display:none}#formConnection{color:var(--red)}
@@ -250,6 +250,90 @@ nav button[data-due]::after{content:attr(data-due);position:absolute;right:4px;t
 #reflectionDetails .reflection-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:4px}
 .plan-notes p{margin:6px 0}
 #printReport{display:none}
+/* Refinamento visual e responsivo — ícones, botões, cabeçalho e espaçamentos */
+.app-header{gap:10px}
+.theme-control{margin-left:auto;width:auto;min-width:44px;flex:none}
+:root body .theme-control button.ui-select[aria-haspopup=listbox],.install-control{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:12px;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--accent);gap:0;flex:none}
+:root body .theme-control button.ui-select[aria-haspopup=listbox]:hover,.install-control:hover{background:var(--mint);border-color:var(--accent);filter:none}
+:root body .theme-control button.ui-select[aria-haspopup=listbox] span,:root body .theme-control button.ui-select[aria-haspopup=listbox] svg{display:none}
+:root body .theme-control button.ui-select[aria-haspopup=listbox]::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:var(--theme-icon) center/contain no-repeat;mask:var(--theme-icon) center/contain no-repeat}
+:root{--theme-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 3a9 9 0 0 1 0 18z' fill='black' stroke='none'/%3E%3C/svg%3E")}
+:root[data-theme-pref=light]{--theme-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41'/%3E%3C/svg%3E")}
+:root[data-theme-pref=dark]{--theme-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'/%3E%3C/svg%3E")}
+.install-control svg{width:20px;height:20px}
+@media(max-width:480px){.theme-control{width:auto;min-width:44px}:root body .theme-control button.ui-select[aria-haspopup=listbox]{padding:0;gap:0}}
+#installDialog>.row{flex-wrap:nowrap;align-items:flex-start}
+#closeInstall{flex:none}
+#apkDownload{margin-top:16px}
+.install-download{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:10px;background:var(--action-bg);color:var(--action-ink);text-decoration:none;font-weight:600;font-size:14px}
+.install-download:hover{filter:brightness(.94)}
+:root[data-theme=dark] .install-download:hover{filter:brightness(1.08)}
+.install-address{margin-top:14px;font-size:13px}
+#canonicalInstall{color:var(--accent);font-weight:600}
+@media(max-width:480px){.install-download{width:100%}}
+/* Ações das movimentações (ícones semânticos padronizados) */
+.tx-actions{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex-wrap:nowrap}
+table:has(.tx-actions) th:last-child,table:has(.tx-actions) td:last-child{text-align:center}
+button.icon-action{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:none;border:1px solid transparent;background:transparent}
+button.icon-action svg{width:18px;height:18px;flex:none}
+button.icon-action.tx-confirm{color:var(--tx-confirm)}
+button.icon-action.tx-confirm:not(:disabled):hover,:root[data-theme=dark] button.icon-action.tx-confirm:not(:disabled):hover{filter:none;background:var(--tx-confirm-bg);border-color:color-mix(in srgb,var(--tx-confirm) 35%,transparent)}
+button.icon-action.tx-edit,button.icon-action.tx-copy{color:var(--tx-amber)}
+button.icon-action.tx-edit:not(:disabled):hover,button.icon-action.tx-copy:not(:disabled):hover,:root[data-theme=dark] button.icon-action.tx-edit:not(:disabled):hover,:root[data-theme=dark] button.icon-action.tx-copy:not(:disabled):hover{filter:none;background:var(--tx-amber-bg);border-color:color-mix(in srgb,var(--tx-amber) 35%,transparent)}
+button.icon-action.tx-delete{color:var(--tx-danger)}
+button.icon-action.tx-delete:not(:disabled):hover,:root[data-theme=dark] button.icon-action.tx-delete:not(:disabled):hover{filter:none;background:var(--tx-danger-bg);border-color:color-mix(in srgb,var(--tx-danger) 35%,transparent)}
+@media(max-width:900px){
+ #view .record-list td:last-child .tx-actions{display:flex;justify-content:center;gap:8px;width:100%}
+ #view .record-list td:last-child button.icon-action{padding:0;width:44px;height:44px;border-radius:10px}
+}
+/* Espaçamento harmônico entre títulos, grupos e seções */
+@media(min-width:1000px){.desktop-nav .nav-group{margin-bottom:22px}.desktop-nav h2{margin:0 10px 10px}}
+.module-group h2{font-size:15px;margin:0 0 12px}
+.panel>h2:not(:last-child){margin-bottom:10px}
+.panel>h2+.help{margin-top:0;margin-bottom:14px}
+.panel>h2+.table-wrap,.panel>h2+.section-empty,.panel>h2+p:not(.help),.panel>h2+.filters{margin-top:12px}
+.panel>.panelhead+.help{margin-top:-8px;margin-bottom:14px}
+/* Conciliação e Regras: botões uniformes e Confirmar conferência proporcional */
+#reconciliation-rules .panelhead .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+#reconciliation-rules .panelhead .actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;height:44px;padding:0 16px;font-size:13px;font-weight:600;line-height:1.2;border-radius:10px;border:1px solid transparent;white-space:nowrap;flex:0 0 auto}
+#reconciliation-rules .panelhead .actions button.secondary{border-color:var(--line)}
+#manual-check button[data-reconcile]{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 14px;font-size:12px;font-weight:600;line-height:1.2;border-radius:8px;width:auto;white-space:nowrap}
+@media(max-width:900px),(hover:none),(any-pointer:coarse){
+ #manual-check button[data-reconcile]{min-height:44px;padding:9px 14px;font-size:13px;width:auto;max-width:100%;white-space:normal}
+}
+@media(max-width:600px){
+ #reconciliation-rules .panelhead .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px;width:100%}
+ #reconciliation-rules .panelhead .actions button{width:100%;height:100%;min-height:44px;padding:10px 12px;white-space:normal;text-align:center}
+}
+/* Planejamento de compras, Dívidas, Orçamentos, Reservas e Cartões */
+[data-wish-card]>h3{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+[data-wish-card]>p{margin:0 0 14px;line-height:1.65}
+[data-wish-card]>.actions{gap:8px}
+article[data-wish-card]+article[data-wish-card]{margin-top:16px}
+.agenda-item>.panelhead{margin-bottom:14px}
+.agenda-item>p{margin:0 0 16px;line-height:1.7}
+.agenda-item>button[data-simulate-debt]{margin-bottom:14px}
+.agenda-item details{margin-top:14px;padding-top:4px}
+#view>section.panel+section.panel{margin-top:20px}
+[data-monthly-plan]>p.help{margin-bottom:12px}
+[data-monthly-plan]>p:not(.help){margin:0 0 14px;line-height:1.6}
+.plan-notes{display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.plan-notes>p{margin:0;line-height:1.55;color:var(--ink)}
+.plan-notes>.actions{margin-top:6px}
+#view>section.panel:has([data-action="budget"]) article.panel>h3{margin:0 0 8px}
+#view>section.panel:has([data-action="budget"]) article.panel>p{margin:0 0 10px;line-height:1.6}
+#view>section.panel:has([data-action="budget"]) article.panel>.budget-alert{margin:12px 0}
+#view>section.panel:has([data-action="budget"]) article.panel>p.help{margin-bottom:12px}
+#view>section.panel:has([data-action="budget"]) article.panel>button+button{margin-left:8px}
+.goals-grid+section.panel{margin-top:24px}
+#view article.panel:has([data-plan-reserve])>h3{margin:0 0 10px}
+#view article.panel:has([data-plan-reserve])>p{margin:0 0 16px;line-height:1.65}
+#view article.panel:has([data-plan-reserve])>button[data-plan-reserve]{margin-bottom:14px}
+#view article.panel:has([data-plan-reserve])>details{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.card-detail .card-metrics{margin-bottom:16px}
+.card-detail>p.help{margin:0 0 20px;line-height:1.55}
+.card-detail>h3{margin:0 0 12px;padding-top:16px;border-top:1px solid var(--line);font-size:15px}
+@media(max-width:480px){.card-detail>p.help{margin-bottom:16px}.card-detail>h3{padding-top:14px;margin-bottom:10px}}
 /* Mobile Experience Evolution & shared chart/toast polish */
 .insights-panels .card strong{display:block;margin-top:6px;font-size:clamp(17px,4.4vw,21px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .goal-card .row>div,.account-grid .panel .row>div{display:flex;align-items:center;gap:6px}
@@ -369,7 +453,7 @@ const categories=['Salário','Freelance','Moradia','Alimentação','Transporte',
 const navGroups=[['Principal',[['overview','Início'],['transactions','Lançamentos'],['accounts','Contas'],['cards','Cartões']]],['Planejamento',[['planning','Calendário'],['goals','Reservas'],['budgets','Orçamentos'],['subscriptions','Assinaturas'],['debts','Dívidas'],['wishes','Compras planejadas']]],['Análises',[['insights','Indicadores e relatórios'],['reconciliation','Conciliação e regras']]],['Sistema',[['settings','Ajustes']]]];
 function safePreferences(raw){const value=raw&&typeof raw==='object'?raw:{};return {theme:['system','light','dark'].includes(value.theme)?value.theme:'system',hiddenIndicators:Array.isArray(value.hiddenIndicators)?[...new Set(value.hiddenIndicators.filter(x=>Number.isInteger(x)&&x>=0&&x<6))].slice(0,5):[]}}
 let uiPreferences=safePreferences(null);try{uiPreferences=safePreferences(JSON.parse(localStorage.getItem('bolso-ui-preferences')||'null'))}catch{}
-function applyTheme(){const dark=uiPreferences.theme==='dark'||uiPreferences.theme==='system'&&typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement?.setAttribute('data-theme',dark?'dark':'light');$('#themeControl').value=uiPreferences.theme;document.querySelector?.('meta[name="theme-color"]')?.setAttribute?.('content',dark?'#111315':'#193e36');const loginTheme=document.getElementById?.('loginTheme');if(loginTheme){const labels={system:'Tema: Sistema',dark:'Tema: Escuro',light:'Tema: Claro'};loginTheme.textContent=labels[uiPreferences.theme];loginTheme.setAttribute('aria-label',labels[uiPreferences.theme]+', alternar tema')}}
+function applyTheme(){const dark=uiPreferences.theme==='dark'||uiPreferences.theme==='system'&&typeof matchMedia==='function'&&matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement?.setAttribute('data-theme',dark?'dark':'light');document.documentElement?.setAttribute('data-theme-pref',uiPreferences.theme);$('#themeControl').value=uiPreferences.theme;document.querySelector?.('meta[name="theme-color"]')?.setAttribute?.('content',dark?'#111315':'#193e36');const loginTheme=document.getElementById?.('loginTheme');if(loginTheme){const labels={system:'Tema: Sistema',dark:'Tema: Escuro',light:'Tema: Claro'};loginTheme.textContent=labels[uiPreferences.theme];loginTheme.setAttribute('aria-label',labels[uiPreferences.theme]+', alternar tema')}}
 function storePreferences(value){uiPreferences=safePreferences(value);try{localStorage.setItem('bolso-ui-preferences',JSON.stringify(uiPreferences))}catch{toast('Preferência aplicada nesta sessão; armazenamento local indisponível.')}applyTheme()}
 function navigationMarkup(){return navGroups.map(([group,items])=>'<section class="nav-group"><h2>'+group+'</h2>'+items.map(([key,label])=>'<button type="button" data-page="'+key+'">'+label+'</button>').join('')+'</section>').join('')}
 function moreMarkup(){return '<div class="module-grid">'+navGroups.map(([group,items])=>'<section class="panel module-group"><h2>'+group+'</h2><div class="module-links">'+items.map(([key,label])=>'<button type="button" data-page="'+key+'">'+label+'<span aria-hidden="true">›</span></button>').join('')+'</div></section>').join('')+'</div>'}
@@ -476,6 +560,18 @@ function confirmAction(message,action='Confirmar',cancel='Voltar',conflict=false
 function resolveConfirmation(value){if(!confirmationResolve)return;const resolve=confirmationResolve;confirmationResolve=null;$('#confirmDialog').close();resolve(value)}
 $('#confirmYes').onclick=()=>resolveConfirmation(true);$('#confirmNo').onclick=()=>resolveConfirmation(false);$('#confirmDialog').addEventListener('cancel',e=>{e.preventDefault();resolveConfirmation(false)});$('#confirmDialog').addEventListener('close',()=>{if(confirmationResolve){const resolve=confirmationResolve;confirmationResolve=null;resolve(false)}});
 $('#themeControl').onchange=e=>{storePreferences({...uiPreferences,theme:e.target.value});};
+document.addEventListener('pointerover',event=>{
+ if(event.pointerType==='touch')return;
+ const btn=event.target.closest?.('#themeControl + .ui-select');
+ if(!btn)return;
+ const labels={system:'Tema: Sistema',light:'Tema: Claro',dark:'Tema: Escuro'};
+ btn.dataset.tooltip=labels[uiPreferences.theme]||'Alternar tema';
+},true);
+document.addEventListener('pointerout',event=>{
+ if(event.pointerType==='touch')return;
+ const btn=event.target.closest?.('#themeControl + .ui-select');
+ if(btn&&!btn.contains(event.relatedTarget))delete btn.dataset.tooltip;
+},true);
 if(typeof matchMedia==='function')matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(uiPreferences.theme==='system')applyTheme()});
 $('#desktopNav').innerHTML=navigationMarkup();applyTheme();
 function totals(s=state){return FinanceDomain.totals(s)}
@@ -508,7 +604,16 @@ async function withButtonBusy(button,fn){
 }
 function empty(icon,title,desc,action,label){return InsightsView.emptyState(icon,desc,{title,action,label})}
 function progress(g){const value=totals().goals[g.id]||0,pct=Math.min(100,Math.round(value/g.target*100));return '<div class="goal-row"><div class="goal-row-top"><span>'+esc(g.name)+'</span><small>'+pct+'%</small></div><div class="progress" role="progressbar" aria-label="'+esc(g.name)+'" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100"><div style="width:'+pct+'%"></div></div><div class="goal-row-top" style="margin-top:7px"><small>'+money(value)+' de '+money(g.target)+' · Projetado: '+money(totals().projectedGoals[g.id])+'</small></div></div>'}
-function table(ts,short=false){if(!ts.length)return empty('transactions','Seu próximo passo começa aqui.','Registre uma receita ou despesa para acompanhar seus movimentos neste mês.','transaction','Adicionar lançamento');return '<div class="table-wrap"><table><thead><tr><th>Descrição</th><th>Categoria</th><th>Data efetiva / prevista</th><th>Situação</th><th>Conta</th><th>Valor</th><th>Ações</th></tr></thead><tbody>'+[...ts].sort((a,b)=>effectiveDate(b).localeCompare(effectiveDate(a))).slice(0,short?5:10000).map(t=>'<tr><td>'+esc(t.description)+'<br>'+(t.type==='transfer'?'<span class="tag tx-transfer">Transferência</span>':'<small style="color:var(--muted);font-weight:400">'+types[t.type]+'</small>')+(t.reflection?.kind?' <span class="tag">'+esc(reflectionLabels[t.reflection.kind]||'')+'</span>':'')+'</td><td><span class="tag">'+esc(t.category)+'</span></td><td>'+esc(effectiveDate(t).split('-').reverse().join('/'))+'</td><td><span class="tag tx-'+(t.status==='realized'?'realized':t.date<today()?'overdue':'planned')+'">'+statusLabel(t)+'</span></td><td>'+(esc(state.accounts.find(a=>a.id===t.account)?.name)+(t.type==='transfer'?' → '+esc(state.accounts.find(a=>a.id===t.destinationAccount)?.name):''))+'</td><td class="'+(['income','refund'].includes(t.type)?'positive':t.type==='expense'?'negative':'')+'">'+(['income','refund'].includes(t.type)?'+ ':t.type==='expense'?'− ':'')+money(t.amount)+'</td><td>'+(t.status==='planned'&&!t.cardInvoiceId&&!t.cardRefundId&&!t.debtId&&!t.subscriptionId?'<button class="text" data-realize-tx="'+esc(t.id)+'" aria-label="Confirmar realização de '+esc(t.description)+'">✓<span class="touch-label">Confirmar</span></button>':'')+'<button class="text" data-edit-tx="'+esc(t.id)+'" aria-label="Editar '+esc(t.description)+'">✎<span class="touch-label">Editar</span></button><button class="text danger" data-delete-tx="'+esc(t.id)+'" aria-label="Excluir '+esc(t.description)+'">×<span class="touch-label">Excluir</span></button><button class="text" data-copy-tx="'+esc(t.id)+'">Duplicar</button></td></tr>').join('')+'</tbody></table></div>'}
+function txActionIcon(kind){
+ const paths={
+  confirm:'<path d="M5 13l4 4L19 7"/>',
+  edit:'<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  delete:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>'
+ };
+ return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[kind]||'')+'</svg>';
+}
+function table(ts,short=false){if(!ts.length)return empty('transactions','Seu próximo passo começa aqui.','Registre uma receita ou despesa para acompanhar seus movimentos neste mês.','transaction','Adicionar lançamento');return '<div class="table-wrap"><table><thead><tr><th>Descrição</th><th>Categoria</th><th>Data efetiva / prevista</th><th>Situação</th><th>Conta</th><th>Valor</th><th>Ações</th></tr></thead><tbody>'+[...ts].sort((a,b)=>effectiveDate(b).localeCompare(effectiveDate(a))).slice(0,short?5:10000).map(t=>'<tr><td>'+esc(t.description)+'<br>'+(t.type==='transfer'?'<span class="tag tx-transfer">Transferência</span>':'<small style="color:var(--muted);font-weight:400">'+types[t.type]+'</small>')+(t.reflection?.kind?' <span class="tag">'+esc(reflectionLabels[t.reflection.kind]||'')+'</span>':'')+'</td><td><span class="tag">'+esc(t.category)+'</span></td><td>'+esc(effectiveDate(t).split('-').reverse().join('/'))+'</td><td><span class="tag tx-'+(t.status==='realized'?'realized':t.date<today()?'overdue':'planned')+'">'+statusLabel(t)+'</span></td><td>'+(esc(state.accounts.find(a=>a.id===t.account)?.name)+(t.type==='transfer'?' → '+esc(state.accounts.find(a=>a.id===t.destinationAccount)?.name):''))+'</td><td class="'+(['income','refund'].includes(t.type)?'positive':t.type==='expense'?'negative':'')+'">'+(['income','refund'].includes(t.type)?'+ ':t.type==='expense'?'− ':'')+money(t.amount)+'</td><td><div class="tx-actions">'+(t.status==='planned'&&!t.cardInvoiceId&&!t.cardRefundId&&!t.debtId&&!t.subscriptionId?'<button type="button" class="text icon-action tx-confirm" data-realize-tx="'+esc(t.id)+'" aria-label="Confirmar realização de '+esc(t.description)+'" data-tooltip="Confirmar">'+txActionIcon('confirm')+'</button>':'')+'<button type="button" class="text icon-action tx-edit" data-edit-tx="'+esc(t.id)+'" aria-label="Editar '+esc(t.description)+'" data-tooltip="Editar">'+txActionIcon('edit')+'</button><button type="button" class="text icon-action tx-copy" data-copy-tx="'+esc(t.id)+'" aria-label="Duplicar '+esc(t.description)+'" data-tooltip="Duplicar">'+txActionIcon('copy')+'</button><button type="button" class="text icon-action tx-delete" data-delete-tx="'+esc(t.id)+'" aria-label="Excluir '+esc(t.description)+'" data-tooltip="Excluir">'+txActionIcon('delete')+'</button></div></td></tr>').join('')+'</tbody></table></div>'}
 function firstSteps(){
  const key='bolso.passos.dispensados';
  try{if(localStorage.getItem(key))return ''}catch{}
@@ -690,6 +795,19 @@ function prepareTables(root){
   el.classList.add('record-list');
   const headers=Array.from(table.tHead.rows[0].cells,th=>th.textContent);
   for(const row of table.tBodies[0].rows)Array.from(row.cells).forEach((cell,i)=>cell.dataset.heading=headers[i]);
+ }
+ if(el.closest('#view')){
+  el.querySelectorAll('button[data-edit-tx]:not(.icon-action)').forEach(btn=>{
+   btn.className='text icon-action tx-edit';
+   btn.dataset.tooltip='Editar';
+   btn.innerHTML=txActionIcon('edit');
+   if(!btn.closest('.tx-actions')){
+    const wrap=document.createElement('div');
+    wrap.className='tx-actions';
+    btn.replaceWith(wrap);
+    wrap.append(btn);
+   }
+  });
  }
  el.tabIndex=0;
  el.setAttribute('role','region');

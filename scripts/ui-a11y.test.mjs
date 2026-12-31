@@ -20,10 +20,18 @@ test('campos obrigatórios vazios apontam para o alerta do formulário',()=>{
 });
 
 test('cada ação de ícone está ligada ao mecanismo de descrição dinâmica',()=>{
- for(const attr of ['data-edit-tx','data-delete-tx','data-edit-goal','data-delete-goal','data-edit-account','data-delete-account','id="closeModal"','id="closeSheet"']){
+ for(const attr of ['data-edit-goal','data-delete-goal','data-edit-account','data-delete-account','id="closeModal"','id="closeSheet"']){
   const button=[...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find(([tag])=>tag.includes(attr));
   assert.ok(button,attr);
   assert.match(button[0],/aria-label="[^"]+"[^>]*>.[^<]*<span class="touch-label">/u);
+ }
+ for(const attr of ['data-realize-tx','data-edit-tx','data-copy-tx','data-delete-tx']){
+  const button=[...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find(([tag])=>tag.includes(attr));
+  assert.ok(button,attr);
+  assert.match(button[0],/aria-label="[^"]+"/);
+  assert.match(button[0],/data-tooltip="[^"]+"/);
+  assert.match(button[0],/txActionIcon\(/);
+  assert.doesNotMatch(button[0],/touch-label/);
  }
  assert.ok(ui.includes("const triggers = 'button[aria-label]'"));
  assert.ok(ui.includes("if (button?.querySelector('.touch-label')) show(button)"));

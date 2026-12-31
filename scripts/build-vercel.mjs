@@ -17,7 +17,7 @@ if(existsSync('downloads/release.json')){
  await copyFile('downloads/'+release.file,'public/downloads/'+release.file);
  await copyFile('downloads/'+release.file+'.sha256','public/downloads/'+release.file+'.sha256');
  await copyFile('downloads/release.json','public/downloads/release.json');
- html=html.replace('<div id="installInstructions"','<div id="apkDownload" style="margin-top:18px"><a href="/downloads/'+release.file+'" download style="display:inline-block;background:var(--green);color:white;padding:12px 18px;border-radius:9px;text-decoration:none;font-weight:600">Baixar APK Android</a><p style="font-size:12px;margin-top:8px">Android 8 ou superior. Abra o arquivo baixado para instalar e use sua senha do Bolso.</p></div><div id="installInstructions"');
+ html=html.replace('<div id="installInstructions"','<div id="apkDownload"><a class="install-download" href="/downloads/'+release.file+'" download>Baixar App</a></div><div id="installInstructions"');
 }
 await writeFile('public/index.html',html);
 import {checkSize} from './build-size.mjs';
