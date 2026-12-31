@@ -51,7 +51,7 @@ Veredito global em `feat/roadmap-bolso-v2` (`01d2156`) vs `main` (`7765424`): **
 
 ## Roteiro de homologação (Preview Vercel + Android físico)
 
-1. **Preparação:** commitar o pacote `G-01`..`G-09` em `feat/roadmap-bolso-v2`, exportar um backup JSON de segurança pela produção atual e abrir uma URL de preview da Vercel (sem promover para produção).
+1. **Preparação:** commitar o pacote `G-01`..`G-09` em `feat/roadmap-bolso-v2`, exportar um backup JSON de segurança pela produção atual e abrir uma URL de preview da Vercel (sem promover para produção). Para testar a interface mobile diretamente pelo PC sem alterar a CSP (`X-Frame-Options: DENY` / `frame-ancestors 'none'`), acesse `/mobile.html` (emitido exclusivamente em `VERCEL_ENV=preview` ou `MOBILE_PREVIEW=1` por `scripts/build-mobile-preview.mjs`).
 2. **Visual e login (claro e escuro):**
    - Testar alternância de tema (`Sistema → Escuro → Claro`) na tela de login (`#loginTheme`) e dentro do app.
    - Conferir legibilidade dos cards, barra inferior com SVGs, foco visível e ausência de rolagem horizontal em 360px/390px.

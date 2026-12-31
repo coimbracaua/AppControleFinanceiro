@@ -1,9 +1,10 @@
 import {withVercelLogin} from './vercel-login.mjs';
 import {withSpreadsheet} from './build-spreadsheet.mjs';
+import {buildMobilePreviewHtml} from './build-mobile-preview.mjs';
 import {existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {buildPwa} from './build-pwa.mjs';
-import {mkdir,readFile,writeFile,copyFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,copyFile,rm} from 'node:fs/promises';
 await mkdir('public',{recursive:true});
 let html=await withSpreadsheet(withVercelLogin(await readFile('app.html','utf8')));
 html=await buildPwa('public',html);
@@ -22,6 +23,13 @@ await writeFile('public/index.html',html);
 import {checkSize} from './build-size.mjs';
 await checkSize('public/index.html');
 console.log('Vercel: interface gerada em public/index.html.');
+
+if(process.env.VERCEL_ENV==='preview'||process.env.MOBILE_PREVIEW==='1'){
+ await writeFile('public/mobile.html',buildMobilePreviewHtml());
+ console.log('Vercel Preview: simulador mobile gerado em public/mobile.html.');
+}else{
+ await rm('public/mobile.html',{force:true});
+}
 
 await mkdir('public/.well-known',{recursive:true});
 await copyFile('android/assetlinks.json','public/.well-known/assetlinks.json');
